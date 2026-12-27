@@ -290,16 +290,19 @@ public sealed partial class AutomationEngineTests : IAsyncDisposable
     [Fact]
     public async Task Two_automations_that_cause_each_other_are_stopped()
     {
-        // Each run changes the endpoint the other one listens to.
-        _actions.OnCall = (what, _, _) =>
-        {
-            Flip(what == "ping" ? _lamp : _door);
-            return Task.FromResult(ActionResult.Done);
-        };
+        // Each run changes the endpoint the other one listens to. The device answers after the run: during a run, "single"
+        // ignores the answer and the loop ends by itself.
         await StartAsync(
             Make([new StateTrigger(_door.EndpointId, "contact", "open")], [new CommandAction(_lamp.EndpointId, "onOff", "ping")]),
             Make([new StateTrigger(_lamp.EndpointId, "onOff", "on")], [new CommandAction(_door.EndpointId, "contact", "pong")]));
         Change(_door, StateValue.True);
+
+        for (var i = 0; i <= AutomationEngine.MaxDepth; i++)
+        {
+            (await RunAsync(i)).Status.ShouldBe(AutomationRunStatuses.Completed);
+            await SettleAsync();
+            Flip(i % 2 == 0 ? _lamp : _door);
+        }
 
         await EventuallyAsync(() => _store.Runs.Any(r => r.Status == AutomationRunStatuses.Refused));
         await SettleAsync();
