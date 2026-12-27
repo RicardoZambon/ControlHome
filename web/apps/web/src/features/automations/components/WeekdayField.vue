@@ -33,7 +33,7 @@ function toggle(day: Weekday, on: boolean): void {
         variant="outline"
         size="sm"
         class="min-w-12"
-        :aria-label="weekdayName(day, locale, 'long')"
+        :title="weekdayName(day, locale, 'long')"
         :model-value="modelValue?.includes(day) ?? false"
         @update:model-value="(on: boolean) => toggle(day, on)"
       >
