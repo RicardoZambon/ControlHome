@@ -625,7 +625,7 @@ internal static class HaDeviceMapper
             var config = entity.Config;
             var endpoint = Place(entity, CapabilityIds.Cover);
             endpoint.Add(CapabilityIds.Cover);
-            SetDeviceClass(config.Str("device_class") switch
+            var deviceClass = config.Str("device_class") switch
             {
                 "garage" => DeviceClasses.Garage,
                 "gate" => DeviceClasses.Gate,
@@ -633,7 +633,10 @@ internal static class HaDeviceMapper
                 "door" => DeviceClasses.Door,
                 "window" => DeviceClasses.Window,
                 _ => DeviceClasses.Blind,
-            }, 20);
+            };
+
+            // A garage door or gate decides the class whatever else the device has: opening it is safety-critical by class.
+            SetDeviceClass(deviceClass, deviceClass is DeviceClasses.Garage or DeviceClasses.Gate ? 5 : 20);
 
             if (config.Str("state_topic") is { Length: > 0 } stateTopic && Template(entity, "value_template", out var template))
             {

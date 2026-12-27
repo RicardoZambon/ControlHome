@@ -70,7 +70,7 @@ internal static class SmartThingsDeviceMapper
             readings.AddRange(mapping.Readings);
             buttons.AddRange(mapping.Buttons);
             windows.AddRange(mapping.Windows);
-            coverClass ??= mapping.CoverClass;
+            coverClass = mapping.CoverClass == DeviceClasses.Garage ? DeviceClasses.Garage : coverClass ?? mapping.CoverClass;
             capabilityClass ??= mapping.CapabilityClass;
         }
 
@@ -80,7 +80,7 @@ internal static class SmartThingsDeviceMapper
             return null;
         }
 
-        // A door or garage cover is always a garage (safety-critical open), whatever the category says.
+        // A door or garage cover is always a garage (safety-critical open), whatever the category or the other components say.
         var deviceClass = coverClass == DeviceClasses.Garage
             ? DeviceClasses.Garage
             : CategoryClass(main) ?? coverClass ?? capabilityClass;

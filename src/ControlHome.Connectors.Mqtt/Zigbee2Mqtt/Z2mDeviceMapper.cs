@@ -146,17 +146,26 @@ internal static class Z2mDeviceMapper
         public string? DeviceClass(string description)
         {
             var text = description.ToLowerInvariant();
+            var cover = !_kinds.Contains("cover") ? null
+                : text.Contains("garage", StringComparison.Ordinal) ? DeviceClasses.Garage
+                : text.Contains("gate", StringComparison.Ordinal) ? DeviceClasses.Gate
+                : text.Contains("curtain", StringComparison.Ordinal) ? DeviceClasses.Curtain
+                : DeviceClasses.Blind;
+
+            // A garage door or gate decides the class whatever else the device has: opening it is safety-critical by class.
+            if (cover is DeviceClasses.Garage or DeviceClasses.Gate)
+            {
+                return cover;
+            }
+
             if (_kinds.Contains("lock"))
             {
                 return DeviceClasses.Lock;
             }
 
-            if (_kinds.Contains("cover"))
+            if (cover is not null)
             {
-                return text.Contains("garage", StringComparison.Ordinal) ? DeviceClasses.Garage
-                    : text.Contains("gate", StringComparison.Ordinal) ? DeviceClasses.Gate
-                    : text.Contains("curtain", StringComparison.Ordinal) ? DeviceClasses.Curtain
-                    : DeviceClasses.Blind;
+                return cover;
             }
 
             if (_kinds.Contains("climate"))

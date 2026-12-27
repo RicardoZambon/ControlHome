@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\ControlHome.Connectors.Tests\Mqtt\FakeBroker.cs" Link="Devices\FakeBroker.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ControlHome.Api\ControlHome.Api.csproj" />
     <ProjectReference Include="..\ControlHome.TestSupport\ControlHome.TestSupport.csproj" />
   </ItemGroup>
