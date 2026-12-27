@@ -323,6 +323,17 @@ public sealed class DeviceMapperTests
     }
 
     [Fact]
+    public void A_garage_door_decides_the_class_also_after_a_blind()
+    {
+        var device = Build(
+            """{"deviceId":"gd-2","label":"Garage","components":[{"id":"main","capabilities":[{"id":"windowShade","version":1}],"categories":[{"name":"Blind","categoryType":"manufacturer"}]},{"id":"door","capabilities":[{"id":"doorControl","version":1}],"categories":[]}]}""",
+            """{"components":{"main":{"windowShade":{"windowShade":{"value":"closed"}}},"door":{"doorControl":{"door":{"value":"closed"}}}}}""");
+
+        device.Device.Endpoints.Count.ShouldBe(2);
+        device.Device.DeviceClass.ShouldBe(DeviceClasses.Garage);
+    }
+
+    [Fact]
     public void Camera_stream_and_image_urls_and_lock_users_are_never_exposed()
     {
         // A Mibo-style camera (Works with SmartThings) and a Matter lock: stream and image URLs can carry credentials or

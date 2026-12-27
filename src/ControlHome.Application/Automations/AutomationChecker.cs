@@ -75,6 +75,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
                          endpoint.Id,
                          device.DeviceClass,
                          IsPersonDevice = db.PersonTrackers.Any(t => db.Endpoints.Any(e => e.Id == t.EndpointId && e.DeviceId == device.Id)),
+                         endpoint.RequiresPin,
                          Capabilities = endpoint.Capabilities
                              .Where(c => !c.Retired)
                              .Select(c => new { c.CapabilityId, c.ConstraintsJson, c.GenericDefinitionJson })
@@ -86,6 +87,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
             r => new EndpointFacts(
                 r.DeviceClass,
                 r.IsPersonDevice,
+                r.RequiresPin,
                 r.Capabilities.ToDictionary(
                     c => c.CapabilityId,
                     c => new CapabilityFacts(EndpointCapability.ResolveDefinition(c.CapabilityId, c.GenericDefinitionJson), Parse(c.ConstraintsJson)),
@@ -143,7 +145,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
     public sealed record CapabilityFacts(CapabilityDefinition? Definition, JsonElement? Constraints);
 
     /// <param name="IsPersonDevice">It shows where a person is, so its values are hidden.</param>
-    public sealed record EndpointFacts(string? DeviceClass, bool IsPersonDevice, IReadOnlyDictionary<string, CapabilityFacts> Capabilities);
+    public sealed record EndpointFacts(string? DeviceClass, bool IsPersonDevice, bool RequiresPin, IReadOnlyDictionary<string, CapabilityFacts> Capabilities);
 
     /// <summary>The devices, scenes, people (with whether they share where they are) and home the checks run against.</summary>
     public sealed class Facts(
@@ -429,7 +431,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
                 return;
             }
 
-            if (SafetyPolicy.IsGated(command, endpoints[endpointId].DeviceClass))
+            if (IsGated(command, endpoints[endpointId]))
             {
                 check.Critical.Add(Asked(endpointId, capabilityId!, name, arguments));
             }
@@ -450,7 +452,10 @@ public sealed class AutomationChecker(IControlHomeDb db)
         private bool IsGated(Guid endpointId, string? capabilityId, string? name) =>
             name is not null
             && Find(endpointId, capabilityId)?.Definition?.FindCommand(name) is { } command
-            && SafetyPolicy.IsGated(command, endpoints[endpointId].DeviceClass);
+            && IsGated(command, endpoints[endpointId]);
+
+        private static bool IsGated(CommandDefinition command, EndpointFacts endpoint) =>
+            SafetyPolicy.IsGated(command, endpoint.DeviceClass, endpoint.RequiresPin);
 
         private CapabilityFacts? Find(Guid endpointId, string? capabilityId) =>
             capabilityId is not null && endpoints.TryGetValue(endpointId, out var endpoint) ? endpoint.Capabilities.GetValueOrDefault(capabilityId) : null;

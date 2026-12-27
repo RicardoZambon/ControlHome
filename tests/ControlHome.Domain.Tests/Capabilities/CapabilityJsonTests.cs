@@ -72,7 +72,7 @@ public sealed class CapabilityJsonTests
 
         var command = JsonSerializer.SerializeToElement(CapabilityCatalog.Cover.FindCommand("open"), _web);
         command.GetProperty("confirmation").GetString().ShouldBe("awaitState");
-        command.GetProperty("safetyCriticalForDeviceClasses").EnumerateArray().Select(e => e.GetString()).ShouldBe(["gate", "garage"]);
+        command.GetProperty("safetyCriticalForDeviceClasses").EnumerateArray().Select(e => e.GetString()).ShouldBe(["gate", "garage", "door"]);
     }
 
     [Fact]

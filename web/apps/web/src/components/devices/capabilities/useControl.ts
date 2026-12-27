@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useCommand } from '../../../composables/useCommand'
+import { isSafetyCritical, useCommand } from '../../../composables/useCommand'
 import { useCapabilityState } from '../../../composables/useStateValue'
 import { endpointName, useDevicesStore } from '../../../stores/devices'
 import { constraintFor } from '../../schema/schema'
@@ -28,6 +28,14 @@ export function useControl(props: CapabilityControlProps) {
   const hasCommand = (command: string) =>
     definition.value?.commands.some((entry) => entry.name === command) ?? false
 
+  /** A command asks for the safety PIN here. */
+  const needsPin = (command: string) =>
+    isSafetyCritical(
+      definition.value?.commands.find((entry) => entry.name === command),
+      props.device.deviceClass,
+      props.endpoint.requiresPin,
+    )
+
   return {
     t,
     te,
@@ -40,6 +48,7 @@ export function useControl(props: CapabilityControlProps) {
     enabled,
     canControl: commands.canControl,
     hasCommand,
+    needsPin,
     /** The endpoint's constraint for an attribute, with the case for the current mode applied. */
     constraint: (key: string) =>
       constraintFor(props.capability.constraints, key, (other) => state.plain(other)),
@@ -51,6 +60,7 @@ export function useControl(props: CapabilityControlProps) {
       const action = commandLabel(command, t, te)
       return commands.send(props.capability, command, args, {
         deviceClass: props.device.deviceClass,
+        requiresPin: props.endpoint.requiresPin,
         prompt: { title: t('safety.dialog.question', { action, name: name.value }), confirmLabel: action },
       })
     },

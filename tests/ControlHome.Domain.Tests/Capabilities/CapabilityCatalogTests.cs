@@ -148,10 +148,11 @@ public sealed partial class CapabilityCatalogTests
     [Theory]
     [InlineData(DeviceClasses.Gate, true)]
     [InlineData(DeviceClasses.Garage, true)]
+    [InlineData(DeviceClasses.Door, true)]
     [InlineData(DeviceClasses.Blind, false)]
     [InlineData(DeviceClasses.Curtain, false)]
     [InlineData(null, false)]
-    public void Opening_a_cover_is_safety_critical_only_on_gates_and_garages(string? deviceClass, bool expected)
+    public void Opening_a_cover_is_safety_critical_only_on_gates_garages_and_doors(string? deviceClass, bool expected)
     {
         CapabilityCatalog.Cover.FindCommand("open")!.IsSafetyCriticalFor(deviceClass).ShouldBe(expected);
         CapabilityCatalog.Cover.FindCommand("setPosition")!.IsSafetyCriticalFor(deviceClass).ShouldBe(expected);
@@ -169,6 +170,7 @@ public sealed partial class CapabilityCatalogTests
 
         CapabilityCatalog.Lock.FindCommand("lock")!.FailSafe.ShouldBeTrue();
         CapabilityCatalog.Cover.FindCommand("close")!.FailSafe.ShouldBeTrue();
+        CapabilityCatalog.Cover.FindCommand("stop")!.FailSafe.ShouldBeTrue();
         CapabilityCatalog.Lock.FindCommand("lock")!.IsSafetyCriticalFor(DeviceClasses.Lock).ShouldBeFalse();
     }
 

@@ -2,7 +2,8 @@ namespace ControlHome.Domain.Devices;
 
 /// <summary>
 /// Well-known <see cref="Device.DeviceClass"/> values (icons, grouping and the safety policy: <c>cover.open</c> is
-/// safety-critical on <see cref="Gate"/> and <see cref="Garage"/>). Connectors may report other lower-case values.
+/// safety-critical on <see cref="Gate"/>, <see cref="Garage"/> and <see cref="Door"/>). Connectors may report other
+/// lower-case values. A device with such a cover among several controls must get that class.
 /// </summary>
 public static class DeviceClasses
 {

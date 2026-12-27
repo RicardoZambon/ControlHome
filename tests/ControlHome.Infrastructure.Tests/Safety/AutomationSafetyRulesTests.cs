@@ -35,23 +35,47 @@ public sealed class AutomationSafetyRulesTests
         Check("lock", new ModeTrigger(HomeMode.Away), new PresenceCondition(PresenceState.Away)).ShouldBeEmpty();
     }
 
-    private static List<string> Check(string command, AutomationTrigger trigger, AutomationCondition? condition = null)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_control_that_asks_for_the_pin_follows_the_rules_of_a_door(bool requiresPin)
     {
-        var definition = CapabilityCatalog.All.Single(c => c.Id == CapabilityIds.Lock);
+        string[] Refused(string code) => requiresPin ? [code] : [];
+
+        Relay(new ModeTrigger(HomeMode.Home)).ShouldBe(Refused(ErrorCodes.AutomationsModeNotSafetyCritical));
+        Relay(new PresenceTrigger(PresenceEvent.Arrives)).ShouldBe(Refused(ErrorCodes.AutomationsPersonRequired));
+        Relay(_time, allow: false).ShouldBe(Refused(ErrorCodes.AutomationsSafetyPermissionRequired));
+        Relay(new PresenceTrigger(PresenceEvent.Arrives, _person)).ShouldBeEmpty();
+
+        List<string> Relay(AutomationTrigger trigger, bool allow = true) =>
+            Check("turnOn", trigger, null, CapabilityIds.Switch, DeviceClasses.Switch, requiresPin, allow);
+    }
+
+    private static List<string> Check(
+        string command,
+        AutomationTrigger trigger,
+        AutomationCondition? condition = null,
+        string capability = CapabilityIds.Lock,
+        string deviceClass = DeviceClasses.Lock,
+        bool requiresPin = false,
+        bool allow = true)
+    {
+        var definition = CapabilityCatalog.All.Single(c => c.Id == capability);
         var facts = new AutomationChecker.Facts(
             new Dictionary<Guid, AutomationChecker.EndpointFacts>
             {
                 [_lock] = new(
-                    DeviceClasses.Lock,
+                    deviceClass,
                     false,
-                    new Dictionary<string, AutomationChecker.CapabilityFacts> { [CapabilityIds.Lock] = new(definition, null) }),
+                    requiresPin,
+                    new Dictionary<string, AutomationChecker.CapabilityFacts> { [capability] = new(definition, null) }),
             },
             new Dictionary<Guid, IReadOnlyList<SceneCommand>>(),
             new Dictionary<Guid, bool> { [_person] = true },
             hasLocation: true);
         return
         [
-            .. facts.CheckAutomation(new([trigger], condition, [new CommandAction(_lock, CapabilityIds.Lock, command)]), allowSafetyCritical: true)
+            .. facts.CheckAutomation(new([trigger], condition, [new CommandAction(_lock, capability, command)]), allowSafetyCritical: allow)
                 .Problems.Select(p => p.Code),
         ];
     }

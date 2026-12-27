@@ -447,6 +447,9 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<bool>("RequiresPin")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("RoomId")
                         .HasColumnType("int");
 

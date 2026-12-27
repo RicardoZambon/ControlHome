@@ -188,6 +188,7 @@ function endpoint(
     icon: null,
     hidden: false,
     favorite: false,
+    requiresPin: false,
     sortOrder: 0,
     capabilities,
     ...extra,

@@ -55,6 +55,7 @@ public static class AuditActions
     public const string DeviceReplaced = "devices.replaced";
     public const string EndpointUpdated = "endpoints.updated";
     public const string EndpointFavoriteChanged = "endpoints.favorite_changed";
+    public const string EndpointPinChanged = "endpoints.pin_changed";
 
     /// <summary>A device command finished (outcome confirmed, failed, timed_out or superseded).</summary>
     public const string CommandExecuted = "commands.executed";

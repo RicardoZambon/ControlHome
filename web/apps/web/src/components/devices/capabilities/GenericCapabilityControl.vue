@@ -3,7 +3,6 @@ import type { AttributeDefinitionDto, CommandDefinitionDto, ValueSchema } from '
 import { Button } from '@controlhome/ui'
 import { KeyRound } from '@lucide/vue'
 import { computed, reactive, ref, watch } from 'vue'
-import { isSafetyCritical } from '../../../composables/useCommand'
 import SchemaField from '../../schema/SchemaField.vue'
 import SchemaForm from '../../schema/SchemaForm.vue'
 import { defaultValueFor, validateValue, type SchemaFieldDefinition } from '../../schema/schema'
@@ -112,7 +111,7 @@ watch(
   { immediate: true },
 )
 
-const needsPin = (command: CommandDefinitionDto) => isSafetyCritical(command, props.device.deviceClass)
+const needsPin = (command: CommandDefinitionDto) => control.needsPin(command.name)
 </script>
 
 <template>

@@ -41,6 +41,15 @@
     "added": "{name} is now a favorite.",
     "removed": "{name} is no longer a favorite."
   },
+  "pin": {
+    "title": "Ask for the safety PIN",
+    "help": "Turn this on if this control opens a gate or a door. Then every command except close, stop and lock asks for the PIN. Automations and scenes that use this control stop working with it until an administrator approves them again.",
+    "cover": "Right now it opens without a PIN.",
+    "on": "{name} now asks for the safety PIN.",
+    "off": "{name} no longer asks for the safety PIN.",
+    "confirm": "Stop asking for the PIN on {name}?",
+    "confirmAction": "Stop asking"
+  },
   "edit": {
     "title": "Edit device",
     "description": "Its name, room and icon are yours: the integration never changes them.",

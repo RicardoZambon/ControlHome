@@ -357,6 +357,38 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
     }
 
     [Fact]
+    public async Task A_control_that_asks_for_the_pin_follows_the_rules_of_a_door()
+    {
+        var (admin, member, _) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin);
+        var relay = DeviceOfClass(await WaitForDevicesAsync(admin, 5), DeviceClasses.Outlet);
+        var (person, present) = await AnaAsync(admin, member, devices: 7);
+        var on = AttributeId(relay, CapabilityIds.Switch, "on");
+        await InjectAsync(admin, on, StateValue.False);
+        AutomationAction turnOn = new CommandAction(MainEndpoint(relay).Id, CapabilityIds.Switch, "turnOn");
+        var byMode = await CreateAsync(admin, "Mode", new([new ModeTrigger(HomeMode.Night)], null, [turnOn]));
+
+        await OkAsync(await admin.PutAsJsonAsync($"/api/endpoints/{MainEndpoint(relay).Id}/pin", new SetEndpointPinRequest(true), Ct));
+        await OkAsync(await member.PutAsJsonAsync("/api/home/mode", new SetHomeModeRequest(HomeMode.Night), Ct));
+        (await WaitForRunAsync(member, byMode.Id)).Code.ShouldBe("safety.not_allowed");
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        using (var refused = await SaveAsync(admin, "Mode 2", new([new ModeTrigger(HomeMode.Home)], null, [turnOn]), allowSafetyCritical: true))
+        {
+            (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("automations.mode_not_safety_critical");
+        }
+
+        // Approved: a phone opens it, "I am home" by hand does not.
+        var arrives = await ApproveAsync(admin, "Ana", new([new PresenceTrigger(PresenceEvent.Arrives, person.Id)], null, [turnOn]));
+        await LeaveAsync(admin, member, person, present);
+        await SetStateAsync(member, person, PresenceState.Home);
+        (await WaitForRunAsync(member, arrives.Id)).Code.ShouldBe("automations.not_proven");
+        (await StateOfAsync(admin, on)).ShouldBe(StateValue.False);
+        await SetStateAsync(member, person, PresenceState.Away);
+        await InjectAsync(admin, present, StateValue.True);
+        await WaitForStateAsync(admin, on, StateValue.True);
+    }
+
+    [Fact]
     public async Task A_silent_phone_does_not_unlock_through_a_condition()
     {
         var (admin, member, _) = await SignInAllAsync();

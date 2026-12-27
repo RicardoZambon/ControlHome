@@ -58,6 +58,12 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
             await background.ShouldHaveStatusAsync(HttpStatusCode.OK);
         }
 
+        var pinned = devicesBefore.First(d => d.DeviceClass == DeviceClasses.Outlet).Endpoints[0].Id;
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{pinned}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
         // Without a passphrase: no secrets.
         using var plain = await admin.GetAsync("/api/backup/export", Ct);
         await plain.ShouldHaveStatusAsync(HttpStatusCode.OK);
@@ -93,6 +99,7 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         var devicesAfter = await WaitForDevicesAsync(fresh, 21);
         devicesAfter.Select(d => (d.Id, d.Name)).ShouldBe(devicesBefore.Select(d => (d.Id, d.Name)), ignoreOrder: true);
         devicesAfter.SelectMany(d => d.Endpoints).Count(e => e.Favorite).ShouldBe(6);
+        devicesAfter.SelectMany(d => d.Endpoints).Where(e => e.RequiresPin).ShouldHaveSingleItem().Id.ShouldBe(pinned);
         var floorsAfter = (await fresh.GetFromJsonAsync<FloorSummaryDto[]>("/api/floors", Ct))!;
         floorsAfter.Select(f => (f.Name, f.Level, f.RoomCount)).ShouldBe(floorsBefore.Select(f => (f.Name, f.Level, f.RoomCount)));
         var groundAfter = await fresh.GetFloorAsync(floorsAfter[0].Id, Ct);
@@ -324,10 +331,17 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
             await scene.ShouldHaveStatusAsync(HttpStatusCode.Created);
         }
 
+        var relay = MainEndpoint(DeviceOfClass(devices, DeviceClasses.Outlet)).Id;
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{relay}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
         await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
         foreach (var (name, action) in new[]
         {
             ("Light", new CommandAction(light, CapabilityIds.Switch, "turnOn")),
+            ("Relay", new CommandAction(relay, CapabilityIds.Switch, "turnOn")),
             ("Unlock", new CommandAction(door, CapabilityIds.Lock, "unlock")),
         })
         {
@@ -336,6 +350,7 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
                 new SaveAutomationRequest(name, true, new AutomationDefinition([new TimeTrigger("04:00")], null, [action]), true, null),
                 Ct);
             await saved.ShouldHaveStatusAsync(HttpStatusCode.Created);
+            await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
         }
 
         using var export = await admin.GetAsync("/api/backup/export", Ct);
@@ -357,11 +372,11 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         using var imported = await ImportAsync(fresh, archive, null);
         await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
         var result = (await imported.Content.ReadFromJsonAsync<BackupImportResultDto>(Ct))!;
-        (result.Scenes, result.Automations, result.AutomationsSwitchedOff).ShouldBe((1, 2, 1));
+        (result.Scenes, result.Automations, result.AutomationsSwitchedOff).ShouldBe((1, 3, 2));
         (await fresh.GetFromJsonAsync<SceneDto[]>("/api/scenes", Ct))!.ShouldHaveSingleItem().Problems.ShouldBeEmpty();
         var automations = (await fresh.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!;
-        automations.Select(a => (a.Name, a.Enabled, a.AllowSafetyCritical)).ShouldBe([("Light", true, false), ("Unlock", false, false)]);
-        automations[1].DisabledReason.ShouldBe("automations.safety_permission_required");
+        automations.Select(a => (a.Name, a.Enabled, a.AllowSafetyCritical)).ShouldBe([("Light", true, false), ("Relay", false, false), ("Unlock", false, false)]);
+        automations.Skip(1).ShouldAllBe(a => a.DisabledReason == "automations.safety_permission_required");
 
         // A backup from before automations still imports.
         await Factory.ResetAppAsync(Ct);

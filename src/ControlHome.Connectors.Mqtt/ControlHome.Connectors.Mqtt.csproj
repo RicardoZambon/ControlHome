@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ControlHome.Connectors.Tests" />
+    <InternalsVisibleTo Include="ControlHome.Api.IntegrationTests" />
   </ItemGroup>
 
 </Project>

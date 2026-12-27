@@ -38,12 +38,12 @@ public static class CapabilityIds
 /// <summary>
 /// Every capability the home understands, defined in code and served by <c>GET /api/capabilities</c>. Values are in
 /// canonical units (<see cref="Units"/>). Safety-critical commands: <c>lock.unlock</c>, <c>doorOpener.open</c>,
-/// <c>alarmPanel.disarm</c>, and <c>cover.open</c> / <c>cover.setPosition</c> on a <c>gate</c> or <c>garage</c>.
+/// <c>alarmPanel.disarm</c>, and <c>cover.open</c> / <c>cover.setPosition</c> on a <c>gate</c>, <c>garage</c> or <c>door</c>.
 /// </summary>
 public static class CapabilityCatalog
 {
     private static readonly NumberSchema _percent = new(0, 100, 1, Units.Percent, Integer: true);
-    private static readonly string[] _gateClasses = [DeviceClasses.Gate, DeviceClasses.Garage];
+    private static readonly string[] _gateClasses = [DeviceClasses.Gate, DeviceClasses.Garage, DeviceClasses.Door];
 
     public static CapabilityDefinition Switch { get; } = new(
         CapabilityIds.Switch,
@@ -164,9 +164,9 @@ public static class CapabilityCatalog
         [
             Command("open") with { SafetyCriticalForDeviceClasses = _gateClasses, Expects = Expect("coverState", ["open"]) },
             Command("close") with { FailSafe = true, Expects = Expect("coverState", ["closed"]) },
-            Command("stop") with { Expects = Expect("coverState", ["stopped", "open", "closed"]) }, // not moving any more
+            Command("stop") with { FailSafe = true, Expects = Expect("coverState", ["stopped", "open", "closed"]) }, // not moving any more
 
-            // Opening part-way is still opening: gated like open on a gate or garage.
+            // Opening part-way is still opening: gated like open on a gate, garage or door.
             Command("setPosition", Argument("position", _percent)) with { SafetyCriticalForDeviceClasses = _gateClasses },
         ]);
 

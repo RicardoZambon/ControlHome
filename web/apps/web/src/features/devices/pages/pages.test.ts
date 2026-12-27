@@ -2,6 +2,7 @@ import type { DeviceDetailDto, DeviceSummaryDto, MeDto } from '@controlhome/api-
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../../App.vue'
+import { useSafetyPromptStore } from '../../../components/safety/safetyPrompt'
 import type { AppLocale } from '../../../i18n'
 import { mountWithApp } from '../../../test/app'
 import { CATALOGUE, INTEGRATIONS, OBSERVED, ROOMS, basicHome, fridge, tv } from '../../../test/devices'
@@ -20,6 +21,7 @@ const api = vi.hoisted(() => ({
   getDevice: vi.fn(),
   sendCommand: vi.fn(),
   setEndpointFavorite: vi.fn(),
+  setEndpointPin: vi.fn(),
   getAttributeHistory: vi.fn(),
   listEnergyHourly: vi.fn(),
 }))
@@ -375,6 +377,66 @@ describe('device page', () => {
     // Power sits in the brightness card's header.
     expect(member.wrapper.find('[data-capability="level"] [data-slot="power-toggle"]').exists()).toBe(true)
     member.wrapper.unmount()
+  })
+
+  it('Admins ask for the PIN on a control, and confirm with the PIN to stop asking', async () => {
+    const plug = basicHome().find(
+      (device) => device.endpoints[0]!.capabilities[0]!.capabilityId === 'switch',
+    )!
+    const endpoint = plug.endpoints[0]!
+    signedIn('Member', 'en')
+    const member = await open(`/devices/${plug.id}`)
+    expect(member.wrapper.find('[data-slot="endpoint-pin"]').exists()).toBe(false)
+    member.wrapper.unmount()
+
+    signedIn('Admin', 'pt-BR')
+    const { wrapper } = await open(`/devices/${plug.id}`, 'pt-BR')
+    const toggle = () => wrapper.get('[data-slot="endpoint-pin"] [role="switch"]')
+    expect(toggle().attributes('aria-checked')).toBe('false')
+
+    api.setEndpointPin.mockResolvedValueOnce(ok({ ...endpoint, requiresPin: true }))
+    await toggle().trigger('click')
+    await flushPromises()
+    expect(api.setEndpointPin).toHaveBeenLastCalledWith({
+      path: { id: endpoint.id },
+      body: { requiresPin: true },
+    })
+    expect(toggle().attributes('aria-checked')).toBe('true')
+
+    // Off: the server wants the PIN first; cancelled, the protection stays.
+    const refused = {
+      data: undefined,
+      error: { code: 'safety.step_up_required', status: 403 },
+      response: new Response(null, { status: 403 }),
+    }
+    const safety = useSafetyPromptStore()
+    api.setEndpointPin.mockResolvedValueOnce(refused)
+    await toggle().trigger('click')
+    await flushPromises()
+    expect(safety.prompt?.title).toContain('Parar de pedir o PIN')
+    safety.complete(false)
+    await flushPromises()
+    expect(api.setEndpointPin).toHaveBeenCalledTimes(2)
+    expect(toggle().attributes('aria-checked')).toBe('true')
+
+    api.setEndpointPin
+      .mockResolvedValueOnce(refused)
+      .mockResolvedValueOnce(ok({ ...endpoint, requiresPin: false }))
+    await toggle().trigger('click')
+    await flushPromises()
+    safety.complete(true)
+    await flushPromises()
+    expect(api.setEndpointPin).toHaveBeenCalledTimes(4)
+    expect(toggle().attributes('aria-checked')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('a lock needs no such option: it always asks', async () => {
+    signedIn('Admin', 'en')
+    const lock = basicHome().find((device) => device.deviceClass === 'lock')!
+    const { wrapper } = await open(`/devices/${lock.id}`)
+    expect(wrapper.find('[data-slot="endpoint-pin"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('names the room its endpoints are in when the device itself has none (placed on a plan)', async () => {

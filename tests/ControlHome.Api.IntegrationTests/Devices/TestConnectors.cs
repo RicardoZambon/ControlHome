@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using ControlHome.Connectors.Abstractions;
+using ControlHome.Connectors.Mqtt;
 using ControlHome.Connectors.Simulated;
+using ControlHome.Connectors.Tests.Mqtt;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using Microsoft.Extensions.Logging;
@@ -349,6 +351,20 @@ public sealed class GadgetsConnectorFactory(ConnectorSpy spy) : IConnectorFactor
         private void Report(string device, string capability, string attribute, StateValue value) =>
             _context?.ReportState(new StateReport(device, Endpoint.MainKey, capability, attribute, value, null));
     }
+}
+
+/// <summary>Connector <c>fakebroker</c>: the real MQTT connector on an in-memory broker.</summary>
+internal sealed class FakeBrokerConnectorFactory(FakeBroker broker) : IConnectorFactory
+{
+    public const string Key = "fakebroker";
+
+    private readonly MqttConnectorFactory _mqtt = new(broker.Factory, null);
+
+    public IConnectorDescriptor Descriptor { get; } = new TestDescriptor(Key, MqttConnectorDescriptor.Instance.ConfigFields);
+
+    public IConnectorFlow? CreateSetupFlow() => null;
+
+    public IConnectorRuntime CreateRuntime(IntegrationInstance instance) => _mqtt.CreateRuntime(instance);
 }
 
 internal sealed class TestDescriptor(string key, IReadOnlyList<FieldSchema> configFields) : IConnectorDescriptor

@@ -196,8 +196,8 @@ holds objects and arrays only) and JSON objects/arrays in `Json` (`AttributeStat
 - **Gated commands:** `CommandDefinition.GateAttribute` names a boolean attribute that must be true
   (`applianceCycle.start|pause|stop` need `remoteControlEnabled`).
 - **Safety flags:** `SafetyCritical` (`lock.unlock`, `doorOpener.open`, `alarmPanel.disarm`) or per device class
-  (`SafetyCriticalForDeviceClasses`: `cover.open` and `cover.setPosition` on `gate`/`garage`); ask
-  `IsSafetyCriticalFor(deviceClass)`. `FailSafe`: `lock.lock`, `cover.close`.
+  (`SafetyCriticalForDeviceClasses`: `cover.open` and `cover.setPosition` on `gate`/`garage`/`door`); ask
+  `IsSafetyCriticalFor(deviceClass)`. `FailSafe`: `lock.lock`, `cover.close`, `cover.stop`.
 - **Units:** connectors convert values to canonical units (W, Wh, °C, %) before reporting them.
 
 ### Endpoint or child device?
@@ -604,7 +604,11 @@ behaviour: [automation plan](plans/phase-3-automation.md),
 
 - **Principals:** `User(role)`, `System(automation or scene, runId)`, `Kiosk(token)`. `DeviceCommandService` authorizes
   and audits **every** command.
-- **Safety-critical commands:** `lock.unlock`, `doorOpener.open`, `cover.open` (gate or garage), `alarmPanel.disarm`.
+- **Safety-critical commands:** `lock.unlock`, `doorOpener.open`, `cover.open` (gate, garage or door), `alarmPanel.disarm`.
+  - The app cannot recognize a gate on a plain relay. An Admin turns on "Ask for the safety PIN" for that control
+    (`Endpoint.RequiresPin`, `PUT /api/endpoints/{id}/pin`, audited): then all its commands except the fail-safe ones are
+    safety-critical. It only adds protection. Turning it off needs a step-up, so a session alone cannot remove it.
+    Backups keep it; replacing a device never drops it.
   - From the UI they need a **step-up per-user PIN**, valid for 60 s. Five failures in 15 min lock that user out of
     these commands.
   - Viewer and Kiosk can never send them.
@@ -615,8 +619,9 @@ behaviour: [automation plan](plans/phase-3-automation.md),
     The app stores exactly what was
     approved (`ApprovedCommand`: endpoint, command, arguments, device class; for an automation also the commands of its
     scenes) and compares it with every such command when it is sent. A scene's approval never counts for the automation
-    that uses it.
-  - Fail-safe directions (lock, close) are never restricted.
+    that uses it. When the PIN option is turned on for a control later, everything that commands it needs a
+    new approval first.
+  - Fail-safe directions (lock, close, stop) are never restricted.
   - Delivery is **at-most-once**: no retry or hedging, an idempotency key, and the UI control is disabled while the
     command is pending.
   - A toggle relay that has no contact sensor shows "state unknown" and asks for confirmation.

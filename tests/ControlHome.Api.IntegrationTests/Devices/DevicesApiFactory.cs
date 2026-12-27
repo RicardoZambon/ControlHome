@@ -8,6 +8,7 @@ using ControlHome.Api.Realtime;
 using ControlHome.Application.Notifications;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
+using ControlHome.Connectors.Tests.Mqtt;
 using ControlHome.Infrastructure.Devices;
 using ControlHome.TestSupport;
 using Microsoft.AspNetCore.Hosting;
@@ -79,6 +80,8 @@ public class DevicesApiFactory(SqlServerFixture sql) : ControlHomeApiFactory(sql
             services.AddConnector<CanaryConnectorFactory>();
             services.AddConnector<BurstConnectorFactory>();
             services.AddConnector<GadgetsConnectorFactory>();
+            services.AddSingleton<FakeBroker>();
+            services.AddConnector<FakeBrokerConnectorFactory>();
             services.AddSingleton<PowerOnlySpy>();
             services.AddConnector<PowerOnlyConnectorFactory>();
             services.AddSingleton<RecordingRealtimePublisher>();

@@ -112,7 +112,8 @@ internal sealed record EndpointRecord(
     bool Hidden,
     bool Favorite,
     int SortOrder,
-    IReadOnlyList<CapabilityRecord> Capabilities);
+    IReadOnlyList<CapabilityRecord> Capabilities,
+    bool RequiresPin = false);
 
 internal sealed record CapabilityRecord(
     string CapabilityId,

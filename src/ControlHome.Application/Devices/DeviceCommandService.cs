@@ -78,6 +78,7 @@ public sealed class DeviceCommandService(
                             select new
                             {
                                 EndpointKey = endpoint.Key,
+                                endpoint.RequiresPin,
                                 DeviceId = device.Id,
                                 device.IntegrationId,
                                 device.ExternalId,
@@ -114,6 +115,7 @@ public sealed class DeviceCommandService(
             principal,
             command,
             target.DeviceClass,
+            target.RequiresPin,
             new ApprovedCommand(endpointId, request.CapabilityId, command.Name, arguments, target.DeviceClass));
         if (decision == SafetyDecision.Forbidden)
         {
@@ -157,7 +159,7 @@ public sealed class DeviceCommandService(
             return Duplicate();
         }
 
-        var safetyCritical = SafetyPolicy.IsGated(command, target.DeviceClass);
+        var safetyCritical = SafetyPolicy.IsGated(command, target.DeviceClass, target.RequiresPin);
         if (decision == SafetyDecision.StepUpRequired)
         {
             var userId = principal.UserId ?? throw new InvalidOperationException("A user principal needs a user id.");

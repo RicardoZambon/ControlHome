@@ -187,7 +187,8 @@ public sealed class BackupService(
                         c.GenericDefinitionJson is null ? null : Parse(c.GenericDefinitionJson),
                         c.Retired,
                         [.. c.Attributes.Select(a => a.Key).Order(StringComparer.Ordinal)])),
-                ])));
+                ],
+                e.RequiresPin)));
             Write(zip, BackupEntries.Placements, placements.Select(p => new PlacementRecord(p.FloorId, p.EndpointId, p.DeviceId, p.XCm, p.YCm)));
             Write(zip, BackupEntries.Users, users);
             Write(zip, BackupEntries.Scenes, scenes.Select(s => new SceneRecord(s.Id, s.Name, Parse(s.CommandsJson), s.AllowSafetyCritical, s.CreatedAtUtc)));
@@ -475,6 +476,7 @@ public sealed class BackupService(
                 Icon = record.Icon,
                 Hidden = record.Hidden,
                 Favorite = record.Favorite,
+                RequiresPin = record.RequiresPin,
                 SortOrder = record.SortOrder,
                 Capabilities =
                 [

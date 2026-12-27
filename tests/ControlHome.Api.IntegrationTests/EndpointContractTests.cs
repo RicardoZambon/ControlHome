@@ -60,6 +60,7 @@ public sealed class EndpointContractTests(NoDatabaseApiFactory factory) : IClass
         { "PUT", "/api/devices/{id:guid}", "updateDevice", AuthorizationPolicies.Admin, null },
         { "PUT", "/api/endpoints/{id:guid}", "updateEndpoint", AuthorizationPolicies.Admin, null },
         { "PUT", "/api/endpoints/{id:guid}/favorite", "setEndpointFavorite", AuthorizationPolicies.Member, null },
+        { "PUT", "/api/endpoints/{id:guid}/pin", "setEndpointPin", AuthorizationPolicies.Admin, null },
         { "POST", "/api/endpoints/{id:guid}/commands", "sendCommand", AuthorizationPolicies.Member, null },
         { "GET", "/api/state", "getState", AuthorizationPolicies.Viewer, null },
         { "GET", "/api/system/status", "getSystemStatus", AuthorizationPolicies.Viewer, null },

@@ -77,6 +77,7 @@ public sealed record DeviceChildDto(Guid Id, string Name);
 /// <param name="EffectiveRoomId">The room the endpoint is in: its own, else the device's.</param>
 /// <param name="Hidden">Left out of dashboards and pickers.</param>
 /// <param name="Favorite">On the dashboard's favorites grid.</param>
+/// <param name="RequiresPin">An Admin asked for the safety PIN here: every command that is not fail-safe needs it.</param>
 public sealed record EndpointDto(
     Guid Id,
     string Key,
@@ -86,6 +87,7 @@ public sealed record EndpointDto(
     string? Icon,
     bool Hidden,
     bool Favorite,
+    bool RequiresPin,
     int SortOrder,
     IReadOnlyList<EndpointCapabilityDto> Capabilities);
 
