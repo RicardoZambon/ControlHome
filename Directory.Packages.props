@@ -7,11 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup Label="Data, identity, hosting">
-    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.13" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Identity.Stores" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Identity.Stores" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.13" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.14" />
@@ -24,7 +24,7 @@
 
   <ItemGroup Label="Connector SDK">
     <!-- ILogger for connectors (Connectors.Abstractions references Domain only, not the ASP.NET Core shared framework). -->
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <!-- MQTT connector client (v5: no ManagedClient; the connector owns its reconnect/resubscribe loop). -->
     <PackageVersion Include="MQTTnet" Version="5.2.0.1603" />
     <!-- Cloud connectors (LG ThinQ, SmartThings): IHttpClientFactory, retries of idempotent GETs + per-attempt timeouts; token buckets. -->
