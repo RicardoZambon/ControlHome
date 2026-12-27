@@ -92,7 +92,7 @@ const time = (value: string) => formatClock(value, now.value, locale.value, home
       </AlertDescription>
     </Alert>
 
-    <div v-if="loading" class="grid gap-3" :aria-label="t('common.loading')">
+    <div v-if="loading" class="grid gap-3" role="status" :aria-label="t('common.loading')">
       <Skeleton v-for="index in 3" :key="index" class="h-20 w-full rounded-xl" />
     </div>
     <p

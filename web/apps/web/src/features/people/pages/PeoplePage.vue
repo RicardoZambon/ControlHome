@@ -162,7 +162,12 @@ async function confirmRemove(): Promise<void> {
           </Button>
         </AlertDescription>
       </Alert>
-      <div v-else-if="loading" class="grid gap-3 sm:grid-cols-2" :aria-label="t('common.loading')">
+      <div
+        v-else-if="loading"
+        class="grid gap-3 sm:grid-cols-2"
+        role="status"
+        :aria-label="t('common.loading')"
+      >
         <Skeleton v-for="index in 2" :key="index" class="h-48 w-full rounded-xl" />
       </div>
       <p v-else-if="people.length === 0" class="rounded-xl border bg-card p-6 text-muted-foreground">

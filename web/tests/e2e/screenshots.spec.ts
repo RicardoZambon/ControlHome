@@ -9,9 +9,11 @@ import {
   chartsWiderThanTheirCard,
   completeSetup,
   createSimulatedHome,
+  createSimulatedPhones,
   createUser,
   dismissToasts,
   expect,
+  injectState,
   mutationHeaders,
   placeEndpoint,
   planPoint,
@@ -406,6 +408,36 @@ async function automationRoutes(
   ]
 }
 
+/** The people with the home's mode, and the notifications of the signed-in admin (the automation's run left one). */
+async function peopleRoutes(request: APIRequestContext): Promise<Route[]> {
+  const phones = await createSimulatedPhones(request)
+  const send = async (method: 'post' | 'put', path: string, data: unknown) => {
+    const response = await request[method](path, { headers: mutationHeaders(), data })
+    expect(response.ok(), `${path}: ${await response.text()}`).toBe(true)
+    return (await response.json()) as { id: string }
+  }
+  const me = (await (await request.get('/api/auth/me')).json()) as { id: string; displayName: string }
+  const people = [
+    { name: me.displayName, userId: me.id, phone: phones[0]!, tracked: true },
+    { name: 'Bia', userId: null, phone: phones[1]!, tracked: false },
+  ]
+  for (const { name, userId, phone, tracked } of people) {
+    await injectState(request, phone, 'presence', 'present', { kind: 'bool', b: true })
+    const endpointIds = [phone.endpoints[0]!.id]
+    const person = await send('post', '/api/people', { name, userId, endpointIds, awayAfterMinutes: 10 })
+    await send('put', `/api/people/${person.id}/sharing`, { shared: true, tracked })
+    if (!tracked) await send('put', `/api/people/${person.id}/state`, { state: 'away' })
+  }
+  return [
+    { path: '/people', name: 'people', ready: (page) => page.locator('[data-slot="person"]').nth(1) },
+    {
+      path: '/notifications',
+      name: 'notifications',
+      ready: (page) => page.locator('[data-slot="notification"]').first(),
+    },
+  ]
+}
+
 /** The devices grid, a device page per kind of control, and the integrations list. */
 function deviceRoutes(home: SimulatedHome): Route[] {
   const heading = (name: string) => (page: Page) => page.getByRole('heading', { level: 1, name })
@@ -426,24 +458,6 @@ function deviceRoutes(home: SimulatedHome): Route[] {
       ready: (page) => page.getByRole('heading', { name: 'Simulated home' }),
     },
   ]
-}
-
-/** `POST /api/_test/devices/{attributeId}/state`: a value goes through the state pipeline as if the device reported it. */
-async function injectState(
-  request: APIRequestContext,
-  device: SimulatedDevice,
-  capabilityId: string,
-  key: string,
-  value: { kind: 'bool' | 'string'; b?: boolean; s?: string },
-): Promise<void> {
-  const response = await request.post(
-    `/api/_test/devices/${attributeIdOf(device, capabilityId, key)}/state`,
-    {
-      headers: mutationHeaders(),
-      data: { value: { b: null, n: null, s: null, j: null, ...value } },
-    },
-  )
-  expect(response.status(), await response.text()).toBe(204)
 }
 
 /** AttributeIds the browser-side color bulb uses (far above any real one). */
@@ -1194,6 +1208,7 @@ for (const width of WIDTHS) {
             ...deviceRoutes(home),
             ...homeRoutes(home, floor, integrations[0]!.id),
             ...(await automationRoutes(page.request, home, locale)),
+            ...(await peopleRoutes(page.request)),
           ])
             await capture(route)
 
