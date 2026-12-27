@@ -58,7 +58,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
 
     /// <summary>The home mode in the list of what runs changed, next to the endpoints.</summary>
     private static readonly Guid _modeCause = Guid.Empty;
-
+    private static readonly HashSet<string> _causedByPeople = [CapabilityIds.Motion, CapabilityIds.Occupancy, CapabilityIds.Presence];
     private static readonly TimeSpan _maxSleep = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan _reloadRetry = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _unconfirmedRetry = TimeSpan.FromSeconds(30);
@@ -357,7 +357,15 @@ public sealed partial class AutomationEngine : IAsyncDisposable
             var entry = new Entry(automation);
             _entries[automation.Id] = entry;
             Schedule(entry, now);
-            ResumeWaits(entry, now);
+            if (known is { Listening: true } && entry.Listening && SameTriggers(known, entry))
+            {
+                // Only the name, a condition or an action changed: what is being waited for goes on.
+                known.Waits.CopyTo(entry.Waits, 0);
+            }
+            else
+            {
+                ResumeWaits(entry, now);
+            }
         }
     }
 
@@ -368,6 +376,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         && a.AllowSafetyCritical == b.AllowSafetyCritical
         && string.Equals(a.Name, b.Name, StringComparison.Ordinal)
         && string.Equals(CapabilityJson.Serialize(a.Definition), CapabilityJson.Serialize(b.Definition), StringComparison.Ordinal);
+
+    private static bool SameTriggers(Entry a, Entry b) =>
+        string.Equals(CapabilityJson.Serialize(a.Triggers), CapabilityJson.Serialize(b.Triggers), StringComparison.Ordinal);
 
     private void Schedule(Entry entry, DateTimeOffset after)
     {
@@ -444,8 +455,8 @@ public sealed partial class AutomationEngine : IAsyncDisposable
             return;
         }
 
-        // A command changes values; it never presses a button.
-        var depth = change.IsEvent ? 0 : DepthOf(change.Attribute.EndpointId);
+        // A command changes values; it never presses a button, and it moves nobody.
+        var depth = change.IsEvent || _causedByPeople.Contains(change.Attribute.CapabilityId) ? 0 : DepthOf(change.Attribute.EndpointId);
         foreach (var entry in _entries.Values.Where(e => e.Listening).ToList())
         {
             int? fired = null;
@@ -534,9 +545,11 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                 {
                     var trigger = entry.Triggers[i];
                     var reading = _states.Find(TriggerMatcher.AttributeOf(trigger)!);
-                    if (reading is { Restored: true } && StillHolds(trigger, wait, reading.Value))
+                    if (reading is not null
+                        && (reading.Restored || (entry.Automation.AllowSafetyCritical && !reading.IsLive))
+                        && StillHolds(trigger, wait, reading.Value))
                     {
-                        // The device has not confirmed the value since the app started: ask again later.
+                        // The device has not confirmed the value since the app started, or cannot be reached: ask again later.
                         entry.Waits[i] = wait with { Due = now + _unconfirmedRetry };
                         continue;
                     }
@@ -584,7 +597,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
             };
         }
 
-        var condition = automation.Definition.Condition is { } tree ? ConditionEvaluator.Evaluate(tree, _states, now, _home.Zone) : null;
+        var condition = automation.Definition.Condition is { } tree
+            ? ConditionEvaluator.Evaluate(tree, _states, now, _home.Zone, onlyLive: automation.AllowSafetyCritical)
+            : null;
         if (condition is { Result: not true })
         {
             SaveUnstarted(automation.Id, AutomationRunStatuses.ConditionsNotMet, null, new RunTrace(trace, condition, [], depth), now);
@@ -608,7 +623,12 @@ public sealed partial class AutomationEngine : IAsyncDisposable
             LogTooManyRuns(automation.Id);
             entry.Listening = false;
             entry.Active?.Stop();
-            entry.Pending = null;
+            if (entry.Pending is { } pending)
+            {
+                SaveInterrupted(pending);
+                entry.Pending = null;
+            }
+
             SaveUnstarted(automation.Id, AutomationRunStatuses.Refused, AutomationCodes.TooManyRuns, new RunTrace(trace, condition, [], depth), now);
             _store.Disable(automation, AutomationCodes.TooManyRuns);
             return;

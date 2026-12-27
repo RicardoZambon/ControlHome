@@ -14,9 +14,15 @@ import type {
   SaveAutomationRequest,
   SceneCommand,
   SceneDto,
+  StateValue,
   ValueSchema,
 } from '@controlhome/api-client'
-import { constraintFor, validateFields, type SchemaFieldDefinition } from '../../components/schema/schema'
+import {
+  allowedValues,
+  constraintFor,
+  validateFields,
+  type SchemaFieldDefinition,
+} from '../../components/schema/schema'
 
 /**
  * The form behind the automation builder: a definition (docs/architecture.md, "Automations") as flat lists with stable
@@ -304,6 +310,31 @@ function personError(
   return person.shared ? undefined : 'automations.person_not_shared'
 }
 
+/** A value from another device, or a text that is no number, would never match. */
+function valueError(
+  facts: HomeFacts,
+  ref: { endpointId: string; capabilityId: string; attribute: string },
+  value: StateValue | null | undefined,
+): string | undefined {
+  const schema = findSchema(facts, ref)
+  if (!schema || !value || value.kind === 'null') return undefined
+  switch (schema.type) {
+    case 'bool':
+      return value.kind === 'bool' ? undefined : INVALID
+    case 'number':
+      return isNumber(value.n) ? undefined : INVALID
+    case 'enum':
+    case 'momentary': {
+      const constraints = findCapability(facts, ref.endpointId, ref.capabilityId)?.constraints
+      return allowedValues(schema, constraintFor(constraints, ref.attribute)).includes(value.s ?? '')
+        ? undefined
+        : INVALID
+    }
+    default:
+      return undefined
+  }
+}
+
 function rangeError(range: { above?: number | null; below?: number | null }): string | undefined {
   const above = range.above ?? null
   const below = range.below ?? null
@@ -333,7 +364,12 @@ function triggerErrors(
       ]
     }
     case 'state':
-      return [attributeError(facts, trigger), secondsError(trigger.forSeconds ?? 0, 0)]
+      return [
+        attributeError(facts, trigger),
+        valueError(facts, trigger, trigger.from),
+        valueError(facts, trigger, trigger.to),
+        secondsError(trigger.forSeconds ?? 0, 0),
+      ]
     case 'threshold':
       return [attributeError(facts, trigger), rangeError(trigger), secondsError(trigger.forSeconds ?? 0, 0)]
     case 'presence':
@@ -350,7 +386,10 @@ function conditionErrors(
 ): (string | undefined)[] {
   switch (condition.type) {
     case 'state':
-      return [attributeError(facts, condition) ?? (condition.is.kind === 'null' ? REQUIRED : undefined)]
+      return [
+        attributeError(facts, condition) ?? (condition.is.kind === 'null' ? REQUIRED : undefined),
+        valueError(facts, condition, condition.is),
+      ]
     case 'threshold':
       return [attributeError(facts, condition), rangeError(condition)]
     case 'time':

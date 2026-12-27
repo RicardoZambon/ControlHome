@@ -10,8 +10,8 @@ internal sealed class FakeStates : IStateReader
 {
     private readonly ConcurrentDictionary<AttributeRef, StateReading> _values = new();
 
-    public void Set(AttributeRef attribute, StateValue value, DateTimeOffset changedAt = default, bool restored = false) =>
-        _values[attribute] = new StateReading(value, changedAt, restored);
+    public void Set(AttributeRef attribute, StateValue value, DateTimeOffset changedAt = default, bool restored = false, bool online = true) =>
+        _values[attribute] = new StateReading(value, changedAt, restored, online);
 
     public HomeReading Home { get; set; } = HomeReading.Empty;
 

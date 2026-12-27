@@ -383,7 +383,8 @@ const time = (value: string) => formatDateTime(value, locale.value, home.home.va
         </section>
       </template>
 
-      <form v-else class="grid gap-10" novalidate @submit.prevent="save">
+      <!-- While saving it takes no changes: the answer replaces what is in it. -->
+      <form v-else class="grid gap-10" novalidate :inert="saving || undefined" @submit.prevent="save">
         <section v-if="!automationId" class="grid gap-3" :aria-label="t('automations.templates.title')">
           <h2 class="text-sm font-medium">{{ t('automations.templates.title') }}</h2>
           <div class="grid gap-3 sm:grid-cols-3">

@@ -19,7 +19,12 @@ public sealed record EngineSnapshot(HomeSettings Home, IReadOnlyList<AutomationS
 
 /// <summary>The current value of an attribute.</summary>
 /// <param name="Restored">Loaded from the database and not confirmed by the device yet.</param>
-public sealed record StateReading(StateValue Value, DateTimeOffset LastChangedAtUtc, bool Restored);
+/// <param name="Online">The device can be reached now, so the value is not an old one.</param>
+public sealed record StateReading(StateValue Value, DateTimeOffset LastChangedAtUtc, bool Restored, bool Online = true)
+{
+    /// <summary>The device says so now.</summary>
+    public bool IsLive => Online && !Restored;
+}
 
 /// <summary>A value change as the engine sees it.</summary>
 /// <param name="PreviousRestored">The previous value came from the database, so the change may have happened long ago.</param>

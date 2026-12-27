@@ -573,6 +573,7 @@ behaviour: [automation plan](plans/phase-3-automation.md),
   - The engine uses the runtime clock, so `POST /api/_test/clock` moves it in tests.
 - **Semantics**
   - Unknown and restored values never match a trigger. A condition on an unknown value is not met.
+    With a safety-critical command, a value that is restored, or of a device that is not online, counts as unknown.
   - After a restart, active runs are marked "interrupted", state waits continue from the last change, and missed
     triggers are **not** replayed.
   - A command to a device that is already in the wanted state counts as done when the vendor accepts it, because many

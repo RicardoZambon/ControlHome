@@ -312,6 +312,104 @@ public sealed partial class AutomationEngineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_motion_sensor_next_to_the_light_is_never_a_loop()
+    {
+        // One device: the light, and the sensor that switches it on.
+        var motion = new AttributeRef(_lamp.EndpointId, "motion", "motion");
+        _states.Set(motion, StateValue.False);
+        await StartAsync(Make([new StateTrigger(motion.EndpointId, "motion", "motion", To: StateValue.True)], [LampOn]));
+        for (var i = 0; i < AutomationEngine.MaxDepth + 3; i++)
+        {
+            Change(motion, StateValue.True);
+            (await RunAsync(i)).Status.ShouldBe(AutomationRunStatuses.Completed);
+            await SettleAsync();
+            Change(motion, StateValue.False);
+            await AdvanceAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task Before_a_safety_critical_command_only_a_confirmed_value_of_a_connected_device_counts(bool restored, bool online)
+    {
+        _states.Set(_door, StateValue.False, restored: restored, online: online);
+        var closed = new NotCondition(new StateCondition(_door.EndpointId, "contact", "open", StateValue.True));
+        await StartAsync(
+            Make([new TimeTrigger("13:00")], [LampOn], closed) with { AllowSafetyCritical = true },
+            Make([new TimeTrigger("14:00")], [LampOn], closed));
+
+        await AdvanceAsync(TimeSpan.FromHours(1));
+        (await RunAsync(0)).Status.ShouldBe(AutomationRunStatuses.ConditionsNotMet);
+        await AdvanceAsync(TimeSpan.FromHours(1));
+        (await RunAsync(1)).Status.ShouldBe(AutomationRunStatuses.Completed, "a lamp may follow the last known value");
+
+        _states.Set(_door, StateValue.False);
+        await AdvanceAsync(TimeSpan.FromHours(23));
+        (await RunAsync(2)).Status.ShouldBe(AutomationRunStatuses.Completed);
+    }
+
+    [Fact]
+    public async Task A_new_name_does_not_stop_a_wait()
+    {
+        var hot = Make([new ThresholdTrigger(_power.EndpointId, "power", "watts", Above: 100, ForSeconds: 600)], [LampOn]);
+        await StartAsync(hot);
+        Change(_power, StateValue.Number(150));
+        await AdvanceAsync(TimeSpan.FromMinutes(5));
+
+        _store.Snapshot = new EngineSnapshot(HomeSettings.Utc, [hot with { Name = "Freezer", Version = 2 }]);
+        await _engine.ReloadAsync(Token);
+        await AdvanceAsync(TimeSpan.FromMinutes(5));
+        await RunAsync(0);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_wait_ends_when_the_triggers_change_or_the_automation_was_off(bool changed)
+    {
+        var hot = Make([new ThresholdTrigger(_power.EndpointId, "power", "watts", Above: 100, ForSeconds: 600)], [LampOn]);
+        await StartAsync(hot);
+        Change(_power, StateValue.Number(150));
+        await SettleAsync();
+        var other = Make([new ThresholdTrigger(_power.EndpointId, "power", "watts", Above: 120, ForSeconds: 600)], [LampOn]);
+        foreach (var next in changed
+            ? new[] { other with { Id = hot.Id, Version = 2 } }
+            : [hot with { Enabled = false, Version = 2 }, hot with { Version = 3 }])
+        {
+            _store.Snapshot = new EngineSnapshot(HomeSettings.Utc, [next]);
+            await _engine.ReloadAsync(Token);
+        }
+
+        await AdvanceAsync(TimeSpan.FromMinutes(11));
+        _store.Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_run_by_hand_that_was_waiting_is_recorded_when_the_protection_acts()
+    {
+        var release = new TaskCompletionSource();
+        _actions.OnCall = async (_, _, _) =>
+        {
+            await release.Task;
+            return ActionResult.Done;
+        };
+        var busy = Make([DoorOpens], [LampOn], mode: RunMode.Restart);
+        await StartAsync(busy);
+        for (var i = 0; i < AutomationEngine.MaxStartsPerWindow; i++)
+        {
+            await ToggleDoorAsync();
+        }
+
+        var manual = await _engine.RunAsync(busy, "ana", Token);
+        manual.Status.ShouldBe(ManualRunStatus.Started);
+        await ToggleDoorAsync();
+        release.SetResult();
+        await EventuallyAsync(() => _store.Runs.Any(r => r.Id == manual.RunId));
+        _store.Runs.Single(r => r.Id == manual.RunId).Status.ShouldBe(AutomationRunStatuses.Interrupted);
+    }
+
+    [Fact]
     public async Task Button_presses_are_never_a_loop_even_when_the_run_controls_the_same_device()
     {
         var button = new AttributeRef(_lamp.EndpointId, "button", "press");

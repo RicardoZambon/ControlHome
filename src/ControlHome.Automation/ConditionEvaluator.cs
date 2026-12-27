@@ -7,7 +7,16 @@ namespace ControlHome.Automation;
 /// <summary>Evaluates condition trees with a third result, "unknown" (<c>null</c>), that never counts as met.</summary>
 public static class ConditionEvaluator
 {
-    public static ConditionTrace Evaluate(AutomationCondition condition, IStateReader states, DateTimeOffset now, TimeZoneInfo zone)
+    /// <param name="onlyLive">
+    /// A value counts only when the device confirmed it and can be reached now; otherwise it is unknown. For safety-critical
+    /// commands: "the door is closed" from last week must not open anything.
+    /// </param>
+    public static ConditionTrace Evaluate(
+        AutomationCondition condition,
+        IStateReader states,
+        DateTimeOffset now,
+        TimeZoneInfo zone,
+        bool onlyLive = false)
     {
         ArgumentNullException.ThrowIfNull(condition);
         ArgumentNullException.ThrowIfNull(states);
@@ -15,27 +24,27 @@ public static class ConditionEvaluator
         {
             case AllCondition all:
             {
-                var children = all.Conditions.Select(c => Evaluate(c, states, now, zone)).ToList();
+                var children = all.Conditions.Select(c => Evaluate(c, states, now, zone, onlyLive)).ToList();
                 bool? result = children.Any(c => c.Result == false) ? false : children.Any(c => c.Result is null) ? null : true;
                 return new ConditionTrace(AllCondition.Type, result, Children: children);
             }
 
             case AnyCondition any:
             {
-                var children = any.Conditions.Select(c => Evaluate(c, states, now, zone)).ToList();
+                var children = any.Conditions.Select(c => Evaluate(c, states, now, zone, onlyLive)).ToList();
                 bool? result = children.Any(c => c.Result == true) ? true : children.Any(c => c.Result is null) ? null : false;
                 return new ConditionTrace(AnyCondition.Type, result, Children: children);
             }
 
             case NotCondition not:
             {
-                var child = Evaluate(not.Condition, states, now, zone);
+                var child = Evaluate(not.Condition, states, now, zone, onlyLive);
                 return new ConditionTrace(NotCondition.Type, !child.Result, Children: [child]);
             }
 
             case StateCondition state:
             {
-                var value = Known(states.Find(state.Ref));
+                var value = Known(states.Find(state.Ref), onlyLive);
                 return new ConditionTrace(
                     StateCondition.Type,
                     value is null ? null : value.Equals(state.Is),
@@ -47,7 +56,7 @@ public static class ConditionEvaluator
 
             case ThresholdCondition threshold:
             {
-                var value = Known(states.Find(threshold.Ref));
+                var value = Known(states.Find(threshold.Ref), onlyLive);
                 return new ConditionTrace(
                     ThresholdCondition.Type,
                     value?.N is { } number ? Ranges.Contains(number, threshold.Above, threshold.Below) : null,
@@ -105,8 +114,8 @@ public static class ConditionEvaluator
         return time >= after && (before is null || time < before) && Schedule.Includes(window.Weekdays, date);
     }
 
-    private static StateValue? Known(StateReading? reading) =>
-        reading is null || reading.Value.Kind == StateValueKind.Null ? null : reading.Value;
+    private static StateValue? Known(StateReading? reading, bool onlyLive) =>
+        reading is null || reading.Value.Kind == StateValueKind.Null || (onlyLive && !reading.IsLive) ? null : reading.Value;
 }
 
 internal static class Ranges

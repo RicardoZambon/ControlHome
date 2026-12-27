@@ -211,7 +211,7 @@ async function confirmDelete(): Promise<void> {
       :aria-label="t('common.loading')"
     />
 
-    <form v-else class="grid max-w-3xl gap-8" novalidate @submit.prevent="save">
+    <form v-else class="grid max-w-3xl gap-8" novalidate :inert="saving || undefined" @submit.prevent="save">
       <div class="grid gap-2">
         <Label :for="`${id}-name`">{{ t('automations.fields.name') }}</Label>
         <Input
