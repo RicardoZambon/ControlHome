@@ -128,15 +128,18 @@ public sealed partial class AutomationEngineTests
     [Fact]
     public async Task Modes_that_set_each_other_are_stopped()
     {
-        _actions.OnCall = (what, _, _) =>
-        {
-            SetMode(what == "mode:Night" ? HomeMode.Night : HomeMode.Home);
-            return Task.FromResult(ActionResult.Done);
-        };
+        // The mode changes after the run: during a run, "single" ignores it and the loop ends by itself.
         await StartAsync(
             Make([new ModeTrigger(HomeMode.Home)], [new ModeAction(HomeMode.Night)]),
             Make([new ModeTrigger(HomeMode.Night)], [new ModeAction(HomeMode.Home)]));
         SetMode(HomeMode.Home);
+        for (var i = 0; i <= AutomationEngine.MaxDepth; i++)
+        {
+            (await RunAsync(i)).Status.ShouldBe(AutomationRunStatuses.Completed);
+            await SettleAsync();
+            SetMode(i % 2 == 0 ? HomeMode.Night : HomeMode.Home);
+        }
+
         await EventuallyAsync(() => _store.Runs.Any(r => r.Status == AutomationRunStatuses.Refused));
         await SettleAsync();
         _store.Runs.Count.ShouldBe(AutomationEngine.MaxDepth + 2);
