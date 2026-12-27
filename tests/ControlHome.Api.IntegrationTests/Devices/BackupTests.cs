@@ -9,11 +9,15 @@ using System.Text.Json.Nodes;
 using ControlHome.Api.IntegrationTests.Files;
 using ControlHome.Api.IntegrationTests.Floors;
 using ControlHome.Application.Auth;
+using ControlHome.Application.Automations;
 using ControlHome.Application.HomeBackup;
 using ControlHome.Application.Floors;
 using ControlHome.Application.Integrations;
 using ControlHome.Application.Placements;
 using ControlHome.Application.Users;
+using ControlHome.Domain.Automations;
+using ControlHome.Domain.Capabilities;
+using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.HomeBackup;
 using ControlHome.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -57,10 +61,10 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         plain.Content.Headers.ContentDisposition!.FileName!.Trim('"').ShouldStartWith("controlhome-backup-");
         var plainEntries = Entries(await plain.Content.ReadAsByteArrayAsync(Ct));
         plainEntries.Keys.ShouldBe(
-            ["manifest.json", "home.json", "floors.json", "files.json", $"files/{image.Id}.webp", "integrations.json", "devices.json", "endpoints.json", "placements.json", "users.json"],
+            ["manifest.json", "home.json", "floors.json", "files.json", $"files/{image.Id}.webp", "integrations.json", "devices.json", "endpoints.json", "placements.json", "users.json", "scenes.json", "automations.json"],
             ignoreOrder: true);
         var manifest = JsonDocument.Parse(plainEntries["manifest.json"]).RootElement;
-        (manifest.GetProperty("schemaVersion").GetInt32(), manifest.GetProperty("includesSecrets").GetBoolean()).ShouldBe((1, false));
+        (manifest.GetProperty("schemaVersion").GetInt32(), manifest.GetProperty("includesSecrets").GetBoolean()).ShouldBe((2, false));
         manifest.GetProperty("counts").GetProperty("devices").GetInt32().ShouldBe(21);
         plainEntries["users.json"].ShouldNotContain("hash", Case.Insensitive);
         plainEntries.Values.ShouldAllBe(text => !text.Contains(token, StringComparison.Ordinal));
@@ -212,6 +216,72 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
         var stored = await QueryDbAsync(db => db.StoredFiles.AsNoTracking().SingleAsync(Ct));
         (stored.Id, stored.ContentType, stored.WidthPx, stored.HeightPx).ShouldBe((image.Id, "image/webp", 64, 48));
+    }
+
+    [Fact]
+    public async Task Scenes_and_automations_are_restored_but_a_file_cannot_grant_the_safety_permission()
+    {
+        var (admin, _, viewer) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin);
+        var devices = await WaitForDevicesAsync(viewer, 5);
+        var light = MainEndpoint(DeviceOfClass(devices, DeviceClasses.Light)).Id;
+        var door = MainEndpoint(DeviceOfClass(devices, DeviceClasses.Lock)).Id;
+        using (var scene = await admin.PostAsJsonAsync(
+            "/api/scenes",
+            new SaveSceneRequest("Evening", [new SceneCommand(light, CapabilityIds.Switch, "turnOn")], false, null),
+            Ct))
+        {
+            await scene.ShouldHaveStatusAsync(HttpStatusCode.Created);
+        }
+
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        foreach (var (name, action) in new[]
+        {
+            ("Light", new CommandAction(light, CapabilityIds.Switch, "turnOn")),
+            ("Unlock", new CommandAction(door, CapabilityIds.Lock, "unlock")),
+        })
+        {
+            using var saved = await admin.PostAsJsonAsync(
+                "/api/automations",
+                new SaveAutomationRequest(name, true, new AutomationDefinition([new TimeTrigger("04:00")], null, [action]), true, null),
+                Ct);
+            await saved.ShouldHaveStatusAsync(HttpStatusCode.Created);
+        }
+
+        using var export = await admin.GetAsync("/api/backup/export", Ct);
+        var archive = await export.Content.ReadAsByteArrayAsync(Ct);
+        await Factory.ResetAppAsync(Ct);
+        (await QueryDbAsync(db => db.Automations.CountAsync(Ct))).ShouldBe(0);
+        using var fresh = await Factory.CompleteSetupAsync(cancellationToken: Ct);
+        foreach (var bytes in new[]
+        {
+            WithJson(archive, "automations.json", a => a[0]!["definition"]!["triggers"] = null),
+            WithJson(archive, "automations.json", a => a[0]!["definition"]!["triggers"]![0]!["at"] = "99:99"),
+            WithJson(archive, "scenes.json", s => s[0]!["commands"]!.AsArray().Add(null)),
+        })
+        {
+            using var refused = await ImportAsync(fresh, bytes, null);
+            await refused.ShouldBeProblemAsync(HttpStatusCode.BadRequest, "backup.invalid");
+        }
+
+        using var imported = await ImportAsync(fresh, archive, null);
+        await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        var result = (await imported.Content.ReadFromJsonAsync<BackupImportResultDto>(Ct))!;
+        (result.Scenes, result.Automations, result.AutomationsSwitchedOff).ShouldBe((1, 2, 1));
+        (await fresh.GetFromJsonAsync<SceneDto[]>("/api/scenes", Ct))!.ShouldHaveSingleItem().Problems.ShouldBeEmpty();
+        var automations = (await fresh.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!;
+        automations.Select(a => (a.Name, a.Enabled, a.AllowSafetyCritical)).ShouldBe([("Light", true, false), ("Unlock", false, false)]);
+        automations[1].DisabledReason.ShouldBe("automations.safety_permission_required");
+
+        // A backup from before automations still imports.
+        await Factory.ResetAppAsync(Ct);
+        using var older = await Factory.CompleteSetupAsync(cancellationToken: Ct);
+        using var version1 = await ImportAsync(
+            older,
+            WithoutEntries(WithJson(archive, "manifest.json", m => m["schemaVersion"] = 1), "scenes.json", "automations.json"),
+            null);
+        await version1.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        (await older.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!.ShouldBeEmpty();
     }
 
     [Fact]
@@ -379,6 +449,21 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         }
 
         return output.ToArray();
+    }
+
+    private static byte[] WithoutEntries(byte[] archive, params string[] names)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(archive);
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            foreach (var name in names)
+            {
+                zip.GetEntry(name)!.Delete();
+            }
+        }
+
+        return stream.ToArray();
     }
 
     /// <summary>The archive with one JSON document changed by <paramref name="edit"/>.</summary>

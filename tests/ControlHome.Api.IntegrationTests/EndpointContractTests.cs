@@ -84,6 +84,20 @@ public sealed class EndpointContractTests(NoDatabaseApiFactory factory) : IClass
         { "GET", "/api/backup/scheduled", "listScheduledBackups", AuthorizationPolicies.Admin, null },
         { "POST", "/api/backup/scheduled", "runScheduledBackup", AuthorizationPolicies.Admin, null },
         { "GET", "/api/backup/scheduled/{name}", "getScheduledBackup", AuthorizationPolicies.Admin, null },
+        { "GET", "/api/scenes", "listScenes", AuthorizationPolicies.Viewer, null },
+        { "GET", "/api/scenes/{id:guid}", "getScene", AuthorizationPolicies.Viewer, null },
+        { "POST", "/api/scenes", "createScene", AuthorizationPolicies.Admin, null },
+        { "PUT", "/api/scenes/{id:guid}", "updateScene", AuthorizationPolicies.Admin, null },
+        { "DELETE", "/api/scenes/{id:guid}", "deleteScene", AuthorizationPolicies.Admin, null },
+        { "POST", "/api/scenes/{id:guid}/activate", "activateScene", AuthorizationPolicies.Member, null },
+        { "GET", "/api/automations", "listAutomations", AuthorizationPolicies.Viewer, null },
+        { "GET", "/api/automations/{id:guid}", "getAutomation", AuthorizationPolicies.Viewer, null },
+        { "POST", "/api/automations", "createAutomation", AuthorizationPolicies.Admin, null },
+        { "PUT", "/api/automations/{id:guid}", "updateAutomation", AuthorizationPolicies.Admin, null },
+        { "PUT", "/api/automations/{id:guid}/enabled", "setAutomationEnabled", AuthorizationPolicies.Admin, null },
+        { "DELETE", "/api/automations/{id:guid}", "deleteAutomation", AuthorizationPolicies.Admin, null },
+        { "POST", "/api/automations/{id:guid}/run", "runAutomation", AuthorizationPolicies.Member, null },
+        { "GET", "/api/automations/{id:guid}/runs", "listAutomationRuns", AuthorizationPolicies.Viewer, null },
     };
 
     [Fact]
@@ -92,7 +106,7 @@ public sealed class EndpointContractTests(NoDatabaseApiFactory factory) : IClass
         using var document = await OpenApiDocument.LoadAsync(TestContext.Current.CancellationToken);
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
 
-        foreach (var name in new[] { "StateDelta", "AvailabilityChangedDto", "IntegrationStatusChangedDto", "CommandStatusDto", "SystemStatusDto", "StateValue" })
+        foreach (var name in new[] { "StateDelta", "AvailabilityChangedDto", "IntegrationStatusChangedDto", "CommandStatusDto", "SystemStatusDto", "StateValue", "AutomationNotificationDto" })
         {
             schemas.TryGetProperty(name, out _).ShouldBeTrue($"{name} missing from openapi.json components");
         }
