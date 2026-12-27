@@ -4,6 +4,7 @@ using ControlHome.Domain.Devices;
 using ControlHome.Domain.Files;
 using ControlHome.Domain.History;
 using ControlHome.Domain.Homes;
+using ControlHome.Domain.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControlHome.Application.Abstractions;
@@ -60,6 +61,13 @@ public interface IControlHomeDb
     DbSet<AutomationRule> Automations { get; }
 
     DbSet<AutomationRun> AutomationRuns { get; }
+
+    DbSet<Person> People { get; }
+
+    /// <summary>The devices that show where a person is.</summary>
+    DbSet<PersonTracker> PersonTrackers { get; }
+
+    DbSet<Notification> Notifications { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

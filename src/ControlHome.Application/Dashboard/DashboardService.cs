@@ -1,5 +1,6 @@
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Devices;
+using ControlHome.Application.People;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,8 @@ public sealed class DashboardService(
         var endpoints = devices
             .SelectMany(d => d.Endpoints.OrderBy(e => e.SortOrder).ThenBy(e => e.Key, StringComparer.Ordinal).Select(e => (Device: d, Endpoint: e)))
             .ToList();
-        var values = await states.GetAsync([.. endpoints.SelectMany(x => x.Endpoint.Capabilities).SelectMany(c => c.Attributes).Select(a => a.Id)], cancellationToken);
+        var hidden = await PersonDevices.LoadAsync(db, cancellationToken);
+        var values = await states.GetAsync([.. endpoints.Where(x => !hidden.Contains(x.Device.Id)).SelectMany(x => x.Endpoint.Capabilities).SelectMany(c => c.Attributes).Select(a => a.Id)], cancellationToken);
         var live = statuses.Get([.. devices.Select(d => d.Id)]);
 
         var power = endpoints.SelectMany(x => AttributeIds(x.Endpoint, CapabilityIds.Power, "power")).ToList();
@@ -77,6 +79,7 @@ public sealed class DashboardService(
             .ToList();
 
         var offline = devices
+            .Where(d => !hidden.Contains(d.Id))
             .Select(d => (Device: d, Status: live.TryGetValue(d.Id, out var status) ? status : new DeviceLiveStatus(d.Availability, d.LastSeenAtUtc)))
             .Where(x => x.Status.Availability == Availability.Offline)
             .Select(x => new DashboardDeviceDto(x.Device.Id, x.Device.Name, x.Device.DeviceClass, x.Device.RoomId, x.Status.Availability.ToString(), x.Status.LastSeenAtUtc))

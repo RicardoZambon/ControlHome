@@ -906,6 +906,14 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     b.Property<double?>("Longitude")
                         .HasColumnType("float");
 
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)")
+                        .HasDefaultValue("Home");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -939,6 +947,73 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Homes_Singleton", "[Id] = 1");
                         });
+                });
+
+            modelBuilder.Entity("ControlHome.Domain.Homes.Person", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AwayAfterMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("DeviceState")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("SetByHand")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Shared")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime?>("StateSinceUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<bool>("Tracked")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
+
+                    b.ToTable("Person", "ch");
+                });
+
+            modelBuilder.Entity("ControlHome.Domain.Homes.PersonTracker", b =>
+                {
+                    b.Property<Guid>("EndpointId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("EndpointId");
+
+                    b.HasIndex("PersonId");
+
+                    b.ToTable("PersonTracker", "ch");
                 });
 
             modelBuilder.Entity("ControlHome.Domain.Homes.Placement", b =>
@@ -1031,6 +1106,52 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     b.HasIndex("FloorId", "SortOrder");
 
                     b.ToTable("Rooms", "ch");
+                });
+
+            modelBuilder.Entity("ControlHome.Domain.Notifications.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AutomationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("LastAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastAtUtc");
+
+                    b.HasIndex("UserId", "LastAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("Notification", "ch");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -1249,6 +1370,29 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ControlHome.Domain.Homes.Person", b =>
+                {
+                    b.HasOne("ControlHome.Application.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("ControlHome.Domain.Homes.PersonTracker", b =>
+                {
+                    b.HasOne("ControlHome.Domain.Devices.Endpoint", null)
+                        .WithMany()
+                        .HasForeignKey("EndpointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ControlHome.Domain.Homes.Person", null)
+                        .WithMany("Trackers")
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ControlHome.Domain.Homes.Placement", b =>
                 {
                     b.HasOne("ControlHome.Domain.Devices.Device", null)
@@ -1273,6 +1417,15 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     b.HasOne("ControlHome.Domain.Homes.Floor", null)
                         .WithMany("Rooms")
                         .HasForeignKey("FloorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ControlHome.Domain.Notifications.Notification", b =>
+                {
+                    b.HasOne("ControlHome.Application.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1356,6 +1509,11 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ControlHome.Domain.Homes.Floor", b =>
                 {
                     b.Navigation("Rooms");
+                });
+
+            modelBuilder.Entity("ControlHome.Domain.Homes.Person", b =>
+                {
+                    b.Navigation("Trackers");
                 });
 #pragma warning restore 612, 618
         }

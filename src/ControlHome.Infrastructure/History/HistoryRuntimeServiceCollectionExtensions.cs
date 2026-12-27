@@ -23,6 +23,7 @@ public static class HistoryRuntimeServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRetentionPurgeTarget, DeviceEventPurgeTarget>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRetentionPurgeTarget, AuditLogPurgeTarget>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IRetentionPurgeTarget, OrphanedHistoryPurgeTarget>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IRetentionPurgeTarget, NotificationPurgeTarget>());
         return services;
     }
 

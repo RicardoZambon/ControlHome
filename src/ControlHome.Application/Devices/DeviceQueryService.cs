@@ -2,6 +2,7 @@ using System.Text.Json;
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Capabilities;
 using ControlHome.Application.Common;
+using ControlHome.Application.People;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using Microsoft.EntityFrameworkCore;
@@ -50,12 +51,13 @@ public sealed class DeviceQueryService(IControlHomeDb db, IAttributeStateReader 
         }
 
         var list = await WithInventory(devices).OrderBy(d => d.Name).ThenBy(d => d.Id).ToListAsync(cancellationToken);
-        var values = await ValuesAsync(list, cancellationToken);
+        var hidden = await PersonDevices.LoadAsync(db, cancellationToken);
+        var values = await ValuesAsync([.. list.Where(d => !hidden.Contains(d.Id))], cancellationToken);
         var live = statuses.Get([.. list.Select(d => d.Id)]);
         var duplicates = await DuplicatesAsync(cancellationToken);
         return list.Select(device =>
             {
-                var (availability, lastSeen) = StatusOf(device, live);
+                var (availability, lastSeen) = StatusOf(device, live, hidden);
                 return new DeviceSummaryDto(
                     device.Id,
                     device.IntegrationId,
@@ -135,8 +137,9 @@ public sealed class DeviceQueryService(IControlHomeDb db, IAttributeStateReader 
             .ThenBy(d => d.Id)
             .Select(d => new DeviceChildDto(d.Id, d.Name))
             .ToListAsync(cancellationToken);
-        var values = await ValuesAsync([device], cancellationToken);
-        var (availability, lastSeen) = StatusOf(device, statuses.Get([device.Id]));
+        var hidden = await PersonDevices.LoadAsync(db, cancellationToken);
+        var values = await ValuesAsync(hidden.Contains(id) ? [] : [device], cancellationToken);
+        var (availability, lastSeen) = StatusOf(device, statuses.Get([device.Id]), hidden);
         var duplicates = await DuplicatesAsync(cancellationToken);
 
         return new DeviceDetailDto(
@@ -163,9 +166,13 @@ public sealed class DeviceQueryService(IControlHomeDb db, IAttributeStateReader 
             duplicates.GetValueOrDefault(device.Id) ?? []);
     }
 
-    /// <summary>Every current attribute value (<c>GET /api/state</c>).</summary>
-    public Task<IReadOnlyList<AttributeStateDto>> GetStatesAsync(CancellationToken cancellationToken) =>
-        states.GetAllAsync(cancellationToken);
+    /// <summary>Every current attribute value (<c>GET /api/state</c>), except those of people's devices.</summary>
+    public async Task<IReadOnlyList<AttributeStateDto>> GetStatesAsync(CancellationToken cancellationToken)
+    {
+        var all = await states.GetAllAsync(cancellationToken);
+        var hidden = await PersonDevices.AttributesAsync(db, cancellationToken);
+        return hidden.Count == 0 ? all : [.. all.Where(s => !hidden.Contains(s.AttributeId))];
+    }
 
     /// <summary>All integrations, by name.</summary>
     public async Task<IReadOnlyList<IntegrationDto>> ListIntegrationsAsync(CancellationToken cancellationToken)
@@ -188,9 +195,16 @@ public sealed class DeviceQueryService(IControlHomeDb db, IAttributeStateReader 
             .ToList();
     }
 
-    /// <summary>The live availability and last-seen when the runtime has them, else the database's.</summary>
-    private static (string Availability, DateTimeOffset? LastSeenAtUtc) StatusOf(Device device, IReadOnlyDictionary<Guid, DeviceLiveStatus> live) =>
-        live.TryGetValue(device.Id, out var status)
+    /// <summary>
+    /// The live availability and last-seen when the runtime has them, else the database's. A person's device shows neither:
+    /// a phone that is offline is often a person who is out.
+    /// </summary>
+    private static (string Availability, DateTimeOffset? LastSeenAtUtc) StatusOf(
+        Device device,
+        IReadOnlyDictionary<Guid, DeviceLiveStatus> live,
+        IReadOnlySet<Guid> hidden) =>
+        hidden.Contains(device.Id) ? (nameof(Availability.Unknown), null)
+        : live.TryGetValue(device.Id, out var status)
             ? (status.Availability.ToString(), Later(status.LastSeenAtUtc, device.LastSeenAtUtc))
             : (device.Availability.ToString(), device.LastSeenAtUtc);
 

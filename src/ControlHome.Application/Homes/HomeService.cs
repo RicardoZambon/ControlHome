@@ -3,13 +3,22 @@ using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Automations;
 using ControlHome.Application.Common;
+using ControlHome.Application.People;
+using ControlHome.Application.Realtime;
+using ControlHome.Application.Runtime;
 using ControlHome.Domain.Homes;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControlHome.Application.Homes;
 
 /// <summary>The home's settings (created by the first-run setup).</summary>
-public sealed class HomeService(IControlHomeDb db, IAuditLog auditLog, IAutomationRuntime automations)
+public sealed class HomeService(
+    IControlHomeDb db,
+    IAuditLog auditLog,
+    IAutomationRuntime automations,
+    IHomeRuntime runtime,
+    IRuntimeStatus runtimeStatus,
+    IRealtimePublisher publisher)
 {
     public const string HomeTarget = "home";
 
@@ -68,6 +77,55 @@ public sealed class HomeService(IControlHomeDb db, IAuditLog auditLog, IAutomati
         }
     }
 
+    /// <summary>
+    /// Sets the mode and audits it. Errors: 404 <c>setup.not_completed</c>; 409 <c>runtime.standby</c>; 503
+    /// <c>runtime.starting</c>.
+    /// </summary>
+    /// <param name="by">Who, when it is not the caller: an automation.</param>
+    public async Task<Result<HomeDto>> SetModeAsync(HomeMode mode, AuditActorSnapshot? by, CancellationToken cancellationToken)
+    {
+        if (runtimeStatus.IntegrationChangeRefusal() is { } refused)
+        {
+            return refused;
+        }
+
+        Home? home = null;
+        var changed = false;
+        var result = await runtime.ChangeAsync(async token =>
+        {
+            home = await db.Homes.SingleOrDefaultAsync(token);
+            if (home is null)
+            {
+                return NotSetUp();
+            }
+
+            if (home.Mode != mode)
+            {
+                home.Mode = mode;
+                changed = true;
+                await auditLog.WriteAsync(
+                    new AuditEvent(AuditActions.HomeModeChanged, HomeTarget, home.Id.ToString(CultureInfo.InvariantCulture), new { Mode = mode })
+                    {
+                        Actor = by,
+                    },
+                    token);
+            }
+
+            return Result.Success();
+        }, cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.Error;
+        }
+
+        if (changed)
+        {
+            await publisher.HomeChangedAsync(CancellationToken.None);
+        }
+
+        return ToDto(home!);
+    }
+
     private static AppError NotSetUp() =>
         AppError.NotFound(ErrorCodes.SetupNotCompleted, "The home has not been set up yet.");
 
@@ -81,5 +139,6 @@ public sealed class HomeService(IControlHomeDb db, IAuditLog auditLog, IAutomati
         home.Currency,
         home.Tariff.PricePerKwh,
         home.SetupCompletedAtUtc,
-        home.CreatedAtUtc);
+        home.CreatedAtUtc,
+        home.Mode);
 }

@@ -6,6 +6,7 @@ using ControlHome.Application.Auditing;
 using ControlHome.Application.Capabilities;
 using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
+using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Connectors.Abstractions;
@@ -37,6 +38,7 @@ public sealed class IntegrationService(
     ConnectorCatalog connectors,
     IIntegrationSecretProtector secretProtector,
     IIntegrationRuntimeControl runtime,
+    IHomeRuntime home,
     IRuntimeStatus runtimeStatus,
     DeviceQueryService queries,
     IRealtimePublisher publisher,
@@ -230,6 +232,7 @@ public sealed class IntegrationService(
         await db.SaveChangesAsync(cancellationToken);
 
         await runtime.RemovedAsync(id, cancellationToken);
+        await home.ReloadAsync();
         await auditLog.WriteAsync(
             new AuditEvent(AuditActions.IntegrationDeleted, IntegrationTarget, IdOf(id), new { integration.ConnectorKey, integration.Name }),
             cancellationToken);

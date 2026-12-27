@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using ControlHome.Api.IntegrationTests.History;
 using ControlHome.Api.Realtime;
+using ControlHome.Application.Notifications;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Infrastructure.Devices;
@@ -169,8 +170,16 @@ public sealed class RecordingRealtimePublisher(HomeHubPublisher inner) : IRealti
 
     public Task AutomationsChangedAsync(CancellationToken cancellationToken) => inner.AutomationsChangedAsync(cancellationToken);
 
-    public Task AutomationNotifiedAsync(ControlHome.Application.Automations.AutomationNotificationDto notification, CancellationToken cancellationToken) =>
-        RecordAsync(HomeHubMessages.AutomationNotified, notification, () => inner.AutomationNotifiedAsync(notification, cancellationToken));
+    public Task HomeChangedAsync(CancellationToken cancellationToken) => inner.HomeChangedAsync(cancellationToken);
+
+    /// <summary>The payload is the accounts it goes to.</summary>
+    public Task PeopleChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) =>
+        RecordAsync(HomeHubMessages.PeopleChanged, userIds, () => inner.PeopleChangedAsync(userIds, cancellationToken));
+
+    public Task NotificationReceivedAsync(Guid userId, NotificationReceivedDto notification, CancellationToken cancellationToken) =>
+        RecordAsync(HomeHubMessages.NotificationReceived, notification, () => inner.NotificationReceivedAsync(userId, notification, cancellationToken));
+
+    public Task NotificationsChangedAsync(Guid userId, CancellationToken cancellationToken) => inner.NotificationsChangedAsync(userId, cancellationToken);
 
     private Task RecordAsync(string name, object? payload, Func<Task> forward)
     {

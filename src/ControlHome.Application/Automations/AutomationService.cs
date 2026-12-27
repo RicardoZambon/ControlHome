@@ -1,6 +1,7 @@
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Common;
+using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Application.Security;
@@ -15,6 +16,7 @@ namespace ControlHome.Application.Automations;
 public sealed class AutomationService(
     IControlHomeDb db,
     AutomationChecker checker,
+    Household household,
     IAutomationRuntime runtime,
     SafetyGrantStore grants,
     IRuntimeStatus runtimeStatus,
@@ -25,16 +27,16 @@ public sealed class AutomationService(
 {
     public const string AutomationTarget = "automation";
 
-    public async Task<IReadOnlyList<AutomationDto>> ListAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AutomationDto>> ListAsync(CommandPrincipal reader, CancellationToken cancellationToken)
     {
         var rules = await db.Automations.AsNoTracking().OrderBy(a => a.Name).ThenBy(a => a.Id).ToListAsync(cancellationToken);
-        return await ToDtosAsync(rules, cancellationToken);
+        return await ToDtosAsync(rules, reader, cancellationToken);
     }
 
-    public async Task<Result<AutomationDto>> GetAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<Result<AutomationDto>> GetAsync(Guid id, CommandPrincipal reader, CancellationToken cancellationToken)
     {
         var rule = await db.Automations.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
-        return rule is null ? NotFound() : (await ToDtosAsync([rule], cancellationToken))[0];
+        return rule is null ? NotFound() : (await ToDtosAsync([rule], reader, cancellationToken))[0];
     }
 
     /// <summary>
@@ -53,7 +55,7 @@ public sealed class AutomationService(
 
         db.Automations.Add(rule);
         await SaveAsync(AuditActions.AutomationCreated, rule, cancellationToken);
-        return await GetAsync(rule.Id, cancellationToken);
+        return await GetAsync(rule.Id, principal, cancellationToken);
     }
 
     /// <summary>Errors as for creating; 404 <c>automations.not_found</c>; 409 <c>automations.concurrency</c>.</summary>
@@ -82,14 +84,14 @@ public sealed class AutomationService(
         rule.Version++;
         return await TrySaveAsync(AuditActions.AutomationUpdated, rule, cancellationToken) is { } outdated
             ? outdated
-            : await GetAsync(id, cancellationToken);
+            : await GetAsync(id, principal, cancellationToken);
     }
 
     /// <summary>
     /// Switches it on or off. Its safety permission stays as the Admin gave it. Errors: 404 <c>automations.not_found</c>; 409
     /// <c>automations.concurrency</c>, <c>runtime.standby</c>; 503 <c>runtime.starting</c>.
     /// </summary>
-    public async Task<Result<AutomationDto>> SetEnabledAsync(Guid id, bool enabled, CancellationToken cancellationToken)
+    public async Task<Result<AutomationDto>> SetEnabledAsync(Guid id, bool enabled, CommandPrincipal principal, CancellationToken cancellationToken)
     {
         if (runtimeStatus.IntegrationChangeRefusal() is { } refused)
         {
@@ -113,7 +115,7 @@ public sealed class AutomationService(
             }
         }
 
-        return await GetAsync(id, cancellationToken);
+        return await GetAsync(id, principal, cancellationToken);
     }
 
     /// <summary>Deletes it with its runs; an active run is stopped. Errors: 404, 409 <c>runtime.standby</c>, 503.</summary>
@@ -183,9 +185,10 @@ public sealed class AutomationService(
         }
     }
 
-    /// <summary>Its latest runs, newest first. Errors: 404 <c>automations.not_found</c>.</summary>
-    public async Task<Result<IReadOnlyList<AutomationRunDto>>> ListRunsAsync(Guid id, CancellationToken cancellationToken)
+    /// <summary>Its latest runs that the reader may see, newest first. Errors: 404 <c>automations.not_found</c>.</summary>
+    public async Task<Result<IReadOnlyList<AutomationRunDto>>> ListRunsAsync(Guid id, CommandPrincipal reader, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(reader);
         if (!await db.Automations.AnyAsync(a => a.Id == id, cancellationToken))
         {
             return NotFound();
@@ -196,9 +199,10 @@ public sealed class AutomationService(
             .OrderByDescending(r => r.StartedAtUtc)
             .ThenByDescending(r => r.Id)
             .ToListAsync(cancellationToken);
+        var shared = await household.SharedAsync(cancellationToken);
         return Result<IReadOnlyList<AutomationRunDto>>.Success(
         [
-            .. runs.Select(r => new AutomationRunDto(
+            .. runs.Where(r => MaySee(r, reader, shared)).Select(r => new AutomationRunDto(
                 r.Id,
                 r.Status,
                 r.Code,
@@ -228,6 +232,13 @@ public sealed class AutomationService(
                 home.Latitude,
                 home.Longitude);
     }
+
+    /// <summary>
+    /// A run that looked at people tells where they were: only who may see all of them sees it, and nobody does once one of
+    /// them stopped sharing.
+    /// </summary>
+    private static bool MaySee(AutomationRun run, CommandPrincipal reader, IReadOnlySet<Guid> shared) =>
+        run.GetTrace() is not { UsesPresence: true } trace || (reader.CanControl && trace.LookedAt.All(shared.Contains));
 
     internal static AppError Outdated() =>
         AppError.Conflict(ErrorCodes.AutomationsConcurrency, "Somebody else changed it in the meantime; load it again.");
@@ -293,20 +304,45 @@ public sealed class AutomationService(
         await publisher.AutomationsChangedAsync(CancellationToken.None);
     }
 
-    private async Task<IReadOnlyList<AutomationDto>> ToDtosAsync(IReadOnlyList<AutomationRule> rules, CancellationToken cancellationToken)
+    /// <summary>The latest run of each automation that the reader may see.</summary>
+    private async Task<Dictionary<Guid, AutomationRunSummaryDto>> LastRunsAsync(
+        List<Guid> automationIds,
+        CommandPrincipal reader,
+        CancellationToken cancellationToken)
+    {
+        var shared = await household.SharedAsync(cancellationToken);
+        var newest = await db.AutomationRuns.AsNoTracking()
+            .Where(r => automationIds.Contains(r.AutomationId))
+            .GroupBy(r => r.AutomationId)
+            .Select(g => g.OrderByDescending(r => r.StartedAtUtc).ThenByDescending(r => r.Id).First())
+            .ToListAsync(cancellationToken);
+        var hidden = newest.Where(r => !MaySee(r, reader, shared)).Select(r => r.AutomationId).ToList();
+        if (hidden.Count > 0)
+        {
+            // There may be an older one that shows nobody.
+            var older = await db.AutomationRuns.AsNoTracking().Where(r => hidden.Contains(r.AutomationId)).ToListAsync(cancellationToken);
+            newest =
+            [
+                .. newest.Where(r => !hidden.Contains(r.AutomationId)),
+                .. older.Where(r => MaySee(r, reader, shared))
+                    .GroupBy(r => r.AutomationId)
+                    .Select(g => g.OrderByDescending(r => r.StartedAtUtc).ThenByDescending(r => r.Id).First()),
+            ];
+        }
+
+        return newest.ToDictionary(r => r.AutomationId, r => new AutomationRunSummaryDto(r.Id, r.Status, r.Code, r.StartedAtUtc, r.FinishedAtUtc));
+    }
+
+    private async Task<IReadOnlyList<AutomationDto>> ToDtosAsync(
+        IReadOnlyList<AutomationRule> rules,
+        CommandPrincipal reader,
+        CancellationToken cancellationToken)
     {
         var definitions = rules.Select(r => r.GetDefinition()).ToList();
         var facts = await checker.LoadAsync([], definitions, cancellationToken);
         var home = await LoadHomeAsync(db, cancellationToken);
         var ids = rules.Select(r => r.Id).ToList();
-        var lastRuns = (await db.AutomationRuns.AsNoTracking()
-                .Where(r => ids.Contains(r.AutomationId))
-                .GroupBy(r => r.AutomationId)
-                .Select(g => g.OrderByDescending(r => r.StartedAtUtc).ThenByDescending(r => r.Id)
-                    .Select(r => new { r.AutomationId, r.Id, r.Status, r.Code, r.StartedAtUtc, r.FinishedAtUtc })
-                    .First())
-                .ToListAsync(cancellationToken))
-            .ToDictionary(r => r.AutomationId, r => new AutomationRunSummaryDto(r.Id, r.Status, r.Code, r.StartedAtUtc, r.FinishedAtUtc));
+        var lastRuns = await LastRunsAsync(ids, reader, cancellationToken);
         var now = clock.Time.GetUtcNow();
         return
         [

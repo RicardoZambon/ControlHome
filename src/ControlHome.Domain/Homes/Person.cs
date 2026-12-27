@@ -52,6 +52,17 @@ public sealed class Person
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<PersonTracker> Trackers { get; set; } = [];
+
+    /// <summary>What the devices said no longer counts. A state chosen by hand stays.</summary>
+    public void ForgetDevices()
+    {
+        DeviceState = PresenceState.Unknown;
+        if (!SetByHand)
+        {
+            State = PresenceState.Unknown;
+            StateSinceUtc = null;
+        }
+    }
 }
 
 /// <summary>A device (one endpoint with the presence capability) that shows whether a person is at home.</summary>

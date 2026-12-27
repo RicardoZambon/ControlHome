@@ -22,22 +22,57 @@ public static class PresenceRules
     }
 }
 
+/// <summary>What a person's devices agree on.</summary>
+/// <param name="Witnessed">
+/// A device was seen changing to it. Otherwise it may have happened long ago, while the app or the device was off, so nothing
+/// may start because of it.
+/// </param>
+public sealed record PresenceVerdict(PresenceState State, bool Witnessed);
+
 /// <summary>
 /// Follows one person's devices. Home counts at once. Away counts only when all of them said so without a break for the
 /// waiting time: a phone often loses its connection for a while.
 /// </summary>
 public sealed class PresenceWatch
 {
+    private readonly Dictionary<Guid, bool> _last = [];
     private DateTimeOffset? _awaySince;
+    private bool _left;
 
     /// <summary>The state the devices agree on now, or <c>null</c> while nobody can tell.</summary>
-    public PresenceState? Next(IReadOnlyCollection<bool?> present, DateTimeOffset now, TimeSpan awayAfter)
+    /// <param name="devices">Each device: present, not present, or <c>null</c> when it is silent or offline.</param>
+    public PresenceVerdict? Next(IReadOnlyDictionary<Guid, bool?> devices, DateTimeOffset now, TimeSpan awayAfter)
     {
-        var observed = PresenceRules.Observe(present);
+        ArgumentNullException.ThrowIfNull(devices);
+        var arrived = false;
+        foreach (var (device, reading) in devices)
+        {
+            if (reading is not { } present)
+            {
+                _last.Remove(device); // Whatever it says next may be old news.
+                continue;
+            }
+
+            if (_last.TryGetValue(device, out var before) && before != present)
+            {
+                arrived |= present;
+                _left |= !present;
+            }
+
+            _last[device] = present;
+        }
+
+        var observed = PresenceRules.Observe([.. devices.Values]);
         if (observed != PresenceState.Away)
         {
             _awaySince = null;
-            return observed == PresenceState.Home ? observed : null;
+            if (observed != PresenceState.Home)
+            {
+                return null;
+            }
+
+            _left = false;
+            return new PresenceVerdict(PresenceState.Home, arrived);
         }
 
         if (_awaySince is null || _awaySince > now)
@@ -45,6 +80,6 @@ public sealed class PresenceWatch
             _awaySince = now;
         }
 
-        return now - _awaySince >= awayAfter ? PresenceState.Away : null;
+        return now - _awaySince >= awayAfter ? new PresenceVerdict(PresenceState.Away, _left) : null;
     }
 }

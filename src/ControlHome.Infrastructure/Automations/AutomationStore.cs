@@ -2,11 +2,11 @@ using System.Globalization;
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Automations;
+using ControlHome.Application.Notifications;
 using ControlHome.Application.Realtime;
 using ControlHome.Automation;
 using ControlHome.Domain.Auditing;
 using ControlHome.Domain.Automations;
-using ControlHome.Infrastructure.Devices;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +22,7 @@ namespace ControlHome.Infrastructure.Automations;
 public sealed partial class AutomationStore(
     IServiceScopeFactory scopes,
     IRealtimePublisher publisher,
-    RuntimeClock clock,
+    NotificationSender notifications,
     TimeProvider time,
     ILogger<AutomationStore> logger) : IAutomationStore
 {
@@ -337,9 +337,14 @@ public sealed partial class AutomationStore(
             return; // an Admin saved it at the same moment
         }
 
-        await publisher.AutomationNotifiedAsync(
-            new AutomationNotificationDto(rule.Id, rule.Name, null, reason, clock.Time.GetUtcNow()),
-            cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await notifications.SendToEverybodyAsync(new NotificationDraft(rule.Name, rule.Id, Code: reason), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            LogPublishFailed(ex); // It is off already, and the page shows why.
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save {Runs} automation runs; trying again")]

@@ -380,14 +380,23 @@ public sealed partial class StateProcessor : IAsyncDisposable
                     break;
                 default:
                     var current = result.Current;
-                    _realtime.StateChanged(new StateDelta(attribute.AttributeId, current.Value, current.ObservedAtUtc));
+                    var hidden = _registry.IsPersonDevice(attribute.DeviceId);
+                    if (!hidden)
+                    {
+                        _realtime.StateChanged(new StateDelta(attribute.AttributeId, current.Value, current.ObservedAtUtc));
+                    }
+
                     _writeBehind.EnqueueState(new PendingAttributeState(
                         attribute.AttributeId,
                         current.Value,
                         current.ObservedAtUtc,
                         current.LastChangedAtUtc));
                     var changed = result.Outcome == StateApplyOutcome.Changed;
-                    if (changed && isEvent)
+                    if (hidden)
+                    {
+                        // Where a person was is not recorded.
+                    }
+                    else if (changed && isEvent)
                     {
                         _writeBehind.EnqueueHistory(new PendingHistoryRow(attribute.AttributeId, change.ObservedAtUtc, change.Value)
                         {
@@ -525,7 +534,10 @@ public sealed partial class StateProcessor : IAsyncDisposable
             device.DeviceId,
             change.Availability,
             change.Availability == Availability.Online ? change.ObservedAtUtc : null));
-        _realtime.AvailabilityChanged(device.DeviceId, change.Availability);
+        if (!_registry.IsPersonDevice(device.DeviceId))
+        {
+            _realtime.AvailabilityChanged(device.DeviceId, change.Availability);
+        }
     }
 
     private void MarkSeen(Guid deviceId)

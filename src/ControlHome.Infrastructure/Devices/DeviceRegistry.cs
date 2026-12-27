@@ -60,6 +60,13 @@ public sealed class DeviceRegistry
     private readonly ConcurrentDictionary<Guid, DeviceEntry> _devicesById = new();
     private readonly ConcurrentDictionary<(Guid IntegrationId, string Device, string Endpoint, string Capability), CapabilityEntry> _capabilities = new();
 
+    private volatile IReadOnlySet<Guid> _personDevices = new HashSet<Guid>();
+
+    /// <summary>The device shows where a person is: its reports reach nobody but the <c>HomeRuntime</c>.</summary>
+    public bool IsPersonDevice(Guid deviceId) => _personDevices.Contains(deviceId);
+
+    public void SetPersonDevices(IReadOnlySet<Guid> deviceIds) => _personDevices = deviceIds;
+
     public int AttributeCount => _byId.Count;
 
     public int DeviceCount => _devicesById.Count;

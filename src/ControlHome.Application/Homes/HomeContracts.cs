@@ -1,4 +1,5 @@
 using ControlHome.Application.Common;
+using ControlHome.Domain.Homes;
 using FluentValidation;
 
 namespace ControlHome.Application.Homes;
@@ -18,7 +19,10 @@ public sealed record HomeDto(
     string Currency,
     decimal? PricePerKwh,
     DateTimeOffset? SetupCompletedAtUtc,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    HomeMode Mode);
+
+public sealed record SetHomeModeRequest(HomeMode Mode);
 
 /// <summary>Changes the home's settings (Admin only).</summary>
 public sealed record UpdateHomeRequest(

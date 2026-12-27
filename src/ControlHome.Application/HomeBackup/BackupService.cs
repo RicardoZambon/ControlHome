@@ -11,6 +11,7 @@ using ControlHome.Application.Files;
 using ControlHome.Application.Floors;
 using ControlHome.Application.Identity;
 using ControlHome.Application.Integrations;
+using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Domain.Automations;
@@ -31,7 +32,9 @@ namespace ControlHome.Application.HomeBackup;
 /// <c>integrations.json</c> (secrets only when exported with a passphrase, encrypted with <see cref="BackupCipher"/>),
 /// <c>devices.json</c>, <c>endpoints.json</c> (with capabilities and attribute keys), <c>placements.json</c>,
 /// <c>users.json</c> (no password hashes, no PINs), <c>scenes.json</c> and <c>automations.json</c> (since version 2; without
-/// their runs, and restored without the permission for safety-critical commands). History is not part of a backup. An import goes only into an empty home
+/// their runs, and restored without the permission for safety-critical commands) and
+/// <c>people.json</c> (since version 3; restored not tracked and not shared, because a file cannot decide that for them).
+/// History is not part of a backup. An import goes only into an empty home
 /// (no floors, integrations or devices), in one transaction, and starts the imported integrations. Everything in the archive
 /// is checked before anything is written — against the same rules as the API (and the database's case-insensitive unique
 /// keys) — and its images are re-encoded like uploads, so a crafted archive is refused with 400 <c>backup.invalid</c>.
@@ -47,9 +50,10 @@ public sealed class BackupService(
     IRealtimePublisher publisher,
     IAuditLog auditLog,
     IAutomationRuntime automations,
+    IHomeRuntime homeRuntime,
     TimeProvider timeProvider)
 {
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
     public const string AppName = "ControlHome";
 
     /// <summary>The import's application lock: <see cref="AppLocks.HomeContent"/>, shared with the demo home.</summary>
@@ -83,6 +87,8 @@ public sealed class BackupService(
             .ThenBy(e => e.SortOrder)
             .ToListAsync(cancellationToken);
         var placements = await db.Placements.AsNoTracking().OrderBy(p => p.Id).ToListAsync(cancellationToken);
+        var people = await db.People.AsNoTracking().Include(p => p.Trackers).OrderBy(p => p.CreatedAtUtc).ThenBy(p => p.Id).ToListAsync(cancellationToken);
+        var userNames = await userManager.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.UserName!, cancellationToken);
         var users = new List<UserRecord>();
         foreach (var user in await userManager.Users.AsNoTracking().OrderBy(u => u.UserName).ToListAsync(cancellationToken))
         {
@@ -184,6 +190,13 @@ public sealed class BackupService(
             Write(zip, BackupEntries.Users, users);
             Write(zip, BackupEntries.Scenes, scenes.Select(s => new SceneRecord(s.Id, s.Name, Parse(s.CommandsJson), s.AllowSafetyCritical, s.CreatedAtUtc)));
             Write(zip, BackupEntries.Automations, rules.Select(a => new AutomationRecord(a.Id, a.Name, a.Enabled, Parse(a.DefinitionJson), a.AllowSafetyCritical, a.CreatedAtUtc)));
+            Write(zip, BackupEntries.People, people.Where(p => p.UserId is null || userNames.ContainsKey(p.UserId.Value)).Select(p => new PersonRecord(
+                p.Id,
+                p.Name,
+                p.UserId is { } userId ? userNames[userId] : null,
+                p.AwayAfterMinutes,
+                [.. p.Trackers.Select(t => t.EndpointId).Order()],
+                p.CreatedAtUtc)));
         }
 
         if (audit)
@@ -298,6 +311,8 @@ public sealed class BackupService(
             return result.Error;
         }
 
+        // Before the first device reports: a person's device shows its values to nobody.
+        await homeRuntime.ReloadAsync();
         foreach (var integration in parsed.Integrations.Where(i => i.Enabled))
         {
             await runtime.StartAsync(integration.Id, cancellationToken);
@@ -530,6 +545,32 @@ public sealed class BackupService(
             usersCreated++;
         }
 
+        // Who is here already keeps their own card.
+        var usedAccounts = (await db.People.Select(p => p.UserId).ToListAsync(cancellationToken)).ToHashSet();
+        var knownPeople = (await db.People.Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
+        foreach (var record in backup.People.Where(p => !knownPeople.Contains(p.Id)))
+        {
+            Guid? account = null;
+            if (record.UserName is not null)
+            {
+                account = (await userManager.FindByNameAsync(record.UserName))?.Id;
+                if (account is null || !usedAccounts.Add(account))
+                {
+                    continue; // Without their account the Admins would manage them.
+                }
+            }
+
+            db.People.Add(new Person
+            {
+                Id = record.Id,
+                Name = record.Name,
+                UserId = account,
+                AwayAfterMinutes = record.AwayAfterMinutes,
+                CreatedAtUtc = record.CreatedAtUtc,
+                Trackers = [.. record.Devices.Where(endpointIds.Contains).Select(e => new PersonTracker { PersonId = record.Id, EndpointId = e })],
+            });
+        }
+
         // The home had no devices, so scenes and automations left in it control nothing: the backup replaces them.
         db.Automations.RemoveRange(await db.Automations.ToListAsync(cancellationToken));
         db.Scenes.RemoveRange(await db.Scenes.ToListAsync(cancellationToken));
@@ -612,7 +653,7 @@ public sealed class BackupService(
 
         if (manifest.SchemaVersion > SchemaVersion)
         {
-            return new ParsedBackup(manifest, null, [], [], [], [], [], [], [], [], []);
+            return new ParsedBackup(manifest, null, [], [], [], [], [], [], [], [], [], []);
         }
 
         var home = zip.GetEntry(BackupEntries.Home) is null
@@ -650,7 +691,9 @@ public sealed class BackupService(
         var scenes = manifest.SchemaVersion < 2 ? [] : Read<List<SceneRecord>>(zip, BackupEntries.Scenes, budget);
         var automations = manifest.SchemaVersion < 2 ? [] : Read<List<AutomationRecord>>(zip, BackupEntries.Automations, budget);
 
-        var parsed = new ParsedBackup(manifest, home, floors, files, integrations, devices, endpoints, placements, users, scenes, automations);
+        var people = manifest.SchemaVersion < 3 ? [] : Read<List<PersonRecord>>(zip, BackupEntries.People, budget);
+
+        var parsed = new ParsedBackup(manifest, home, floors, files, integrations, devices, endpoints, placements, users, scenes, automations, people);
         Check(parsed);
         return parsed;
     }
@@ -777,6 +820,12 @@ public sealed class BackupService(
             && Unique(backup.Scenes.Select(s => s.Id)), "scenes");
         Require(backup.Automations.All(a => a is not null && Text(a.Name, AutomationLimits.NameMaxLength))
             && Unique(backup.Automations.Select(a => a.Id)), "automations");
+        Require(backup.People.All(p => p is { Devices: { Count: <= Person.MaxTrackers } }
+                && Text(p.Name, Person.NameMaxLength)
+                && p.AwayAfterMinutes is >= Person.MinAwayAfterMinutes and <= Person.MaxAwayAfterMinutes)
+            && Unique(backup.People.Select(p => p.Id))
+            && Unique(backup.People.Where(p => p.UserName is not null).Select(p => p.UserName!), keys)
+            && Unique(backup.People.SelectMany(p => p.Devices)), "people");
 
         // The definitions by the same rules as the API. Missing devices are fine: the page shows them, as after a removal.
         var facts = AutomationChecker.Facts.Empty;
@@ -895,5 +944,6 @@ public sealed class BackupService(
         IReadOnlyList<PlacementRecord> Placements,
         IReadOnlyList<UserRecord> Users,
         IReadOnlyList<SceneRecord> Scenes,
-        IReadOnlyList<AutomationRecord> Automations);
+        IReadOnlyList<AutomationRecord> Automations,
+        IReadOnlyList<PersonRecord> People);
 }

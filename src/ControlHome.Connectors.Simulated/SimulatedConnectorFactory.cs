@@ -22,7 +22,7 @@ public sealed class SimulatedConnectorOptions
 
 /// <summary>
 /// The Simulated connector (key <c>simulated</c>): an in-process home whose devices behave deterministically for a given
-/// seed and clock. Config: <c>{ "preset": "basic" | "demo", "language": "en" | "pt-BR", "seed": 42, "simulateReauth": false }</c>
+/// seed and clock. Config: <c>{ "preset": "basic" | "demo" | "phones", "language": "en" | "pt-BR", "seed": 42, "simulateReauth": false }</c>
 /// (all optional; the language names the devices and the rooms they suggest).
 /// Setup runs through <see cref="SimulatedSetupFlow"/> (a form, then a "press the button" progress step); the same flow
 /// re-authorizes an existing integration. Its devices follow from the config alone (<see cref="IStaticInventorySource"/>),
@@ -78,12 +78,12 @@ public sealed class SimulatedConnectorDescriptor : IConnectorDescriptor
             new FieldSchema(
                 SimulatedSettings.PresetField,
                 new LocalizedText("Devices", "Dispositivos"),
-                new EnumSchema([SimulatedSettings.BasicPreset, SimulatedSettings.DemoPreset]),
+                new EnumSchema([SimulatedSettings.BasicPreset, SimulatedSettings.DemoPreset, SimulatedSettings.PhonesPreset]),
                 Required: false,
                 Secret: false,
                 new LocalizedText(
-                    $"A few devices ({basic}) to try the controls, or the whole demo home: {demo} devices of every kind.",
-                    $"Alguns dispositivos ({basic}) para experimentar os controles, ou a casa de demonstração inteira: {demo} dispositivos de todo tipo.")),
+                    $"A few devices ({basic}) to try the controls, the whole demo home ({demo} devices of every kind), or two phones to try who is at home.",
+                    $"Alguns dispositivos ({basic}) para experimentar os controles, a casa de demonstração inteira ({demo} dispositivos de todo tipo) ou dois celulares para testar quem está em casa.")),
             new FieldSchema(
                 SimulatedSettings.LanguageField,
                 new LocalizedText("Device names in", "Nomes dos dispositivos em"),
@@ -138,6 +138,9 @@ public sealed record SimulatedSettings(string Preset, int Seed, bool SimulateRea
 
     /// <summary>The demo home: the basic five devices plus fifteen more (see <c>SimulatedDemoDevices</c>).</summary>
     public const string DemoPreset = "demo";
+
+    /// <summary>Two phones, to try who is at home.</summary>
+    public const string PhonesPreset = "phones";
 
     public const int DefaultSeed = 42;
 

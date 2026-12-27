@@ -1,4 +1,5 @@
 using ControlHome.Application.Automations;
+using ControlHome.Application.People;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -10,6 +11,7 @@ public static class HomesServiceCollectionExtensions
     public static IServiceCollection AddHomes(this IServiceCollection services)
     {
         services.TryAddSingleton<IAutomationRuntime>(NoAutomationRuntime.Instance);
+        services.TryAddSingleton<IHomeRuntime>(NoHomeRuntime.Instance);
         services.AddScoped<HomeService>();
         return services;
     }

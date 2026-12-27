@@ -77,6 +77,14 @@ public static class AuditActions
     /// <summary>Somebody ran an automation by hand.</summary>
     public const string AutomationStarted = "automations.started";
 
+    /// <summary>Somebody, or an automation, set the home's mode.</summary>
+    public const string HomeModeChanged = "home.mode_changed";
+
+    /// <summary>People: the entries name the changed fields, never where somebody is.</summary>
+    public const string PersonCreated = "people.created";
+    public const string PersonUpdated = "people.updated";
+    public const string PersonDeleted = "people.deleted";
+
     public const string SafetyPinSet = "safety.pin.set";
 
     /// <summary>An Admin cleared a user's safety PIN (the user sets a new one with their password).</summary>

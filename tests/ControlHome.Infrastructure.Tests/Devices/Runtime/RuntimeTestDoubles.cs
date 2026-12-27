@@ -46,8 +46,16 @@ internal sealed class RecordingPublisher : IRealtimePublisher
 
     public Task AutomationsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task AutomationNotifiedAsync(ControlHome.Application.Automations.AutomationNotificationDto notification, CancellationToken cancellationToken) =>
-        Add(notification);
+    public Task HomeChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task PeopleChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task NotificationReceivedAsync(
+        Guid userId,
+        ControlHome.Application.Notifications.NotificationReceivedDto notification,
+        CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task NotificationsChangedAsync(Guid userId, CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>Waits (real time) until <paramref name="condition"/> holds.</summary>
     public static async Task WaitUntilAsync(Func<bool> condition, string because, int timeoutMs = 10_000)

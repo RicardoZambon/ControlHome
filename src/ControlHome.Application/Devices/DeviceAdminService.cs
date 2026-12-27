@@ -3,6 +3,7 @@ using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Automations;
 using ControlHome.Application.Common;
+using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,8 @@ public sealed class DeviceAdminService(
     IRuntimeStatus runtimeStatus,
     IRealtimePublisher publisher,
     IAuditLog auditLog,
-    IAutomationRuntime automations)
+    IAutomationRuntime automations,
+    IHomeRuntime home)
 {
     public const string DeviceTarget = "device";
     public const string EndpointTarget = "endpoint";
@@ -44,6 +46,9 @@ public sealed class DeviceAdminService(
         {
             return replaced.Error;
         }
+
+        // The link of a device to a person does not move: only a deliberate choice may let another phone open a door.
+        await home.ReloadAsync();
 
         // Automations and scenes now name the new device.
         await automations.ReloadAsync();

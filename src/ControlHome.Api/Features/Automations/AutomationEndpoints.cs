@@ -84,20 +84,25 @@ public static class AutomationEndpoints
         automations.MapGet("/{id:guid}/runs", ListRunsAsync)
             .WithName("listAutomationRuns")
             .WithSummary("The latest runs with their traces, newest first.")
+            .WithDescription("A run that looked at people is listed only for Admins and Members, and only while all of them share where they are.")
             .RequireAuthorization(AuthorizationPolicies.Viewer)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }
 
-    private static async Task<Ok<IReadOnlyList<AutomationDto>>> ListAsync(AutomationService automations, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await automations.ListAsync(cancellationToken));
+    private static async Task<Ok<IReadOnlyList<AutomationDto>>> ListAsync(
+        ClaimsPrincipal user,
+        AutomationService automations,
+        CancellationToken cancellationToken) =>
+        TypedResults.Ok(await automations.ListAsync(CommandPrincipals.FromUser(user), cancellationToken));
 
     private static async Task<Results<Ok<AutomationDto>, ProblemHttpResult>> GetAsync(
         Guid id,
+        ClaimsPrincipal user,
         AutomationService automations,
         CancellationToken cancellationToken) =>
-        (await automations.GetAsync(id, cancellationToken)).ToHttpResult();
+        (await automations.GetAsync(id, CommandPrincipals.FromUser(user), cancellationToken)).ToHttpResult();
 
     private static async Task<Results<Created<AutomationDto>, ProblemHttpResult>> CreateAsync(
         SaveAutomationRequest request,
@@ -120,9 +125,10 @@ public static class AutomationEndpoints
     private static async Task<Results<Ok<AutomationDto>, ProblemHttpResult>> SetEnabledAsync(
         Guid id,
         SetAutomationEnabledRequest request,
+        ClaimsPrincipal user,
         AutomationService automations,
         CancellationToken cancellationToken) =>
-        (await automations.SetEnabledAsync(id, request.Enabled, cancellationToken)).ToHttpResult();
+        (await automations.SetEnabledAsync(id, request.Enabled, CommandPrincipals.FromUser(user), cancellationToken)).ToHttpResult();
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
         Guid id,
@@ -142,7 +148,8 @@ public static class AutomationEndpoints
 
     private static async Task<Results<Ok<IReadOnlyList<AutomationRunDto>>, ProblemHttpResult>> ListRunsAsync(
         Guid id,
+        ClaimsPrincipal user,
         AutomationService automations,
         CancellationToken cancellationToken) =>
-        (await automations.ListRunsAsync(id, cancellationToken)).ToHttpResult();
+        (await automations.ListRunsAsync(id, CommandPrincipals.FromUser(user), cancellationToken)).ToHttpResult();
 }
