@@ -150,6 +150,22 @@ describe('people and modes', () => {
       allowSafetyCritical: true,
     })
     expect(draftErrors(facts(), draft)).toEqual({ 'triggers[1]': ['automations.mode_not_safety_critical'] })
+
+    // The household may grow, so the person must be named; the mode does not count as a condition either.
+    const household = valid({
+      triggers: [item({ type: 'presence', event: 'arrives', personId: null })],
+      conditions: [
+        item({ negate: false, condition: { type: 'mode', is: 'home' } }),
+        item({ negate: false, condition: { type: 'presence', is: 'home', personId: null } }),
+      ],
+      actions: [item(unlock)],
+      allowSafetyCritical: true,
+    })
+    expect(draftErrors(facts(), household)).toEqual({
+      'triggers[0]': ['automations.person_required'],
+      'conditions[0]': ['automations.mode_not_safety_critical'],
+      'conditions[1]': ['automations.person_required'],
+    })
   })
 
   it("does not use the hidden values of a person's device", () => {

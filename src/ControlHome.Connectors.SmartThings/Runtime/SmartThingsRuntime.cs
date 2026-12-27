@@ -875,6 +875,15 @@ internal sealed partial class SmartThingsRuntime : IConnectorRuntime
             if (_blocked is null && (!_availability.TryGetValue(id, out var availability) || availability != device.Availability))
             {
                 _availability[id] = device.Availability;
+                if (device.Availability == Availability.Online)
+                {
+                    // Back after a silence: say everything again, also what did not change.
+                    foreach (var key in _reported.Keys.Where(k => k.Device == id).ToList())
+                    {
+                        _reported.Remove(key);
+                    }
+                }
+
                 context.ReportAvailability(id, device.Availability, device.Availability == Availability.Offline ? "SmartThings reports the device offline." : null);
             }
 

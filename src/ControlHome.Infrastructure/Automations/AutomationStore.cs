@@ -3,6 +3,7 @@ using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Automations;
 using ControlHome.Application.Notifications;
+using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Automation;
 using ControlHome.Domain.Auditing;
@@ -164,6 +165,7 @@ public sealed partial class AutomationStore(
         await _writing.WaitAsync(cancellationToken).ConfigureAwait(false);
         List<AutomationRun> runs;
         List<(AutomationSnapshot Automation, string Reason)> disables;
+        IReadOnlyList<RunTrace> hidden;
         try
         {
             lock (_lock)
@@ -178,6 +180,10 @@ public sealed partial class AutomationStore(
             {
                 return true;
             }
+
+            // Only runs that show where somebody is: even an empty message would tell the others that somebody moved.
+            var traces = runs.Select(r => r.GetTrace()).ToList();
+            hidden = disables.Count == 0 && traces.All(t => t is { UsesPresence: true }) ? [.. traces.OfType<RunTrace>()] : [];
 
             try
             {
@@ -211,7 +217,22 @@ public sealed partial class AutomationStore(
 
         try
         {
-            await publisher.AutomationsChangedAsync(cancellationToken).ConfigureAwait(false);
+            if (hidden.Count == 0)
+            {
+                await publisher.AutomationsChangedAsync(cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var household = scope.ServiceProvider.GetRequiredService<Household>();
+                var readers = new HashSet<Guid>();
+                foreach (var trace in hidden)
+                {
+                    readers.UnionWith(await household.WhoSeesAllAsync(trace.LookedAt, cancellationToken).ConfigureAwait(false));
+                }
+
+                await publisher.AutomationsChangedAsync([.. readers], cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (Exception ex)
         {

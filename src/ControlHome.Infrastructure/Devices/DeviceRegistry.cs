@@ -67,6 +67,10 @@ public sealed class DeviceRegistry
 
     public void SetPersonDevices(IReadOnlySet<Guid> deviceIds) => _personDevices = deviceIds;
 
+    /// <summary>The attributes of a device that belong to this capability.</summary>
+    public IReadOnlyList<int> AttributesOf(Guid deviceId, string capabilityId) =>
+        [.. _byId.Values.Where(a => a.DeviceId == deviceId && a.Address.Capability == capabilityId).Select(a => a.AttributeId)];
+
     public int AttributeCount => _byId.Count;
 
     public int DeviceCount => _devicesById.Count;

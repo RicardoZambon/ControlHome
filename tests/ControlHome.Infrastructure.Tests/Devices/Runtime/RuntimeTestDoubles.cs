@@ -46,6 +46,8 @@ internal sealed class RecordingPublisher : IRealtimePublisher
 
     public Task AutomationsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task HomeChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task PeopleChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;

@@ -9,7 +9,7 @@
   "remove": "Remove {name}",
   "empty": "Nobody yet. Add the people who live here. Nothing about them is shared until they allow it.",
   "emptyMember": "There is nobody to show. An admin can add you.",
-  "privacy": "What a person does not share is hidden from everybody, admins too. A phone linked to a person shows no values on its own page.",
+  "privacy": "What a person does not share is hidden from everybody, admins too. A phone linked to a person shows no values on its own page. Only that person can unlink it.",
   "since": "{state} since {time}",
   "byHand": "Set by hand",
   "unconfirmed": "Not confirmed: the devices are silent",
@@ -54,5 +54,9 @@
     "minutesHelp": "So that a short loss of the connection is not a departure. From 1 to 60.",
     "minutesInvalid": "Enter a number of minutes from 1 to 60.",
     "pin": "Change who can open the home: {name}"
+  },
+  "release": {
+    "label": "Unlink my devices",
+    "help": "They show their values again on their own pages, and an admin can link them to somebody else."
   }
 }

@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   createPerson: vi.fn(),
   setPersonSharing: vi.fn(),
   setPersonState: vi.fn(),
+  releasePersonDevices: vi.fn(),
   deletePerson: vi.fn(),
   listNotifications: vi.fn(),
   readNotifications: vi.fn(),
@@ -142,6 +143,18 @@ describe('people', () => {
       path: { id: 'p1' },
       body: { shared: false, tracked: true },
     })
+  })
+
+  it('lets only the person take their devices back', async () => {
+    api.releasePersonDevices.mockResolvedValue(ok({ ...me, endpointIds: [] }))
+    api.listPeople.mockResolvedValue(ok([me, person('p2', 'Bia', true, { endpointIds: ['e-2'] })]))
+    const main = await open('/people', 'Admin')
+    const buttons = () => main.findAll('button').filter((entry) => entry.text() === 'Unlink my devices')
+    expect(buttons()).toHaveLength(1)
+    await buttons()[0]!.trigger('click')
+    await flushPromises()
+    expect(api.releasePersonDevices).toHaveBeenCalledWith({ path: { id: 'p1' } })
+    expect(buttons()).toHaveLength(0)
   })
 
   it('says by hand that somebody is away', async () => {

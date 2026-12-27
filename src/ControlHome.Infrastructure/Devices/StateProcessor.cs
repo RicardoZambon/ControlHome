@@ -529,6 +529,14 @@ public sealed partial class StateProcessor : IAsyncDisposable
         {
             device.LastSeenAtUtc = change.ObservedAtUtc;
         }
+        else if (_registry.IsPersonDevice(device.DeviceId))
+        {
+            // The person may move while nobody can hear the phone: what it said before must not pass for news later.
+            foreach (var attributeId in _registry.AttributesOf(device.DeviceId, CapabilityIds.Presence))
+            {
+                _cache.Unconfirm(attributeId);
+            }
+        }
 
         _writeBehind.EnqueueDevice(new PendingDeviceUpdate(
             device.DeviceId,

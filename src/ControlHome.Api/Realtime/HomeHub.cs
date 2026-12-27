@@ -108,6 +108,12 @@ public sealed class HomeHubPublisher(IHubContext<HomeHub, IHomeClient> hub) : IR
 
     public Task AutomationsChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.AutomationsChanged();
 
+    public Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return hub.Clients.Users([.. userIds.Select(UserIdOf)]).AutomationsChanged();
+    }
+
     public Task HomeChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.HomeChanged();
 
     public Task PeopleChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken)

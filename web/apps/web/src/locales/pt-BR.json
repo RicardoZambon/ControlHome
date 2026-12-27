@@ -782,7 +782,8 @@
       "step_failed": "Esta etapa falhou de forma inesperada.",
       "person_device": "Este dispositivo pertence a uma pessoa, então os valores dele ficam ocultos. Use a pessoa.",
       "person_not_shared": "Esta pessoa não compartilha onde está.",
-      "mode_not_safety_critical": "Uma mudança do modo da casa nunca destranca nem abre nada. Use outro gatilho ou remova a ação crítica."
+      "mode_not_safety_critical": "O modo da casa nunca ajuda a destrancar ou abrir algo. Use outra coisa ou remova a ação crítica.",
+      "person_required": "Com uma ação que destranca ou abre algo, escolha uma pessoa. Quem conta como casa pode mudar sem você."
     },
     "scenes": {
       "not_found": "Esta cena não existe mais.",
@@ -790,11 +791,12 @@
     },
     "people": {
       "not_found": "Esta pessoa não está mais aqui.",
-      "only_the_person": "Só a própria pessoa pode decidir isso.",
+      "only_the_person": "Só a própria pessoa pode decidir isso. Ela faz isso na página Pessoas.",
       "account_in_use": "Esta conta já pertence a uma pessoa.",
       "device_not_usable": "Este dispositivo não sabe dizer se alguém está em casa.",
       "device_in_use": "Este dispositivo já pertence a outra pessoa.",
-      "too_many_devices": "São dispositivos demais para uma pessoa."
+      "too_many_devices": "São dispositivos demais para uma pessoa.",
+      "device_not_replaceable": "Este dispositivo pertence a uma pessoa, então não pode ser substituído. A pessoa precisa desvinculá-lo antes."
     },
     "notifications": {
       "not_found": "Esta notificação já foi excluída."

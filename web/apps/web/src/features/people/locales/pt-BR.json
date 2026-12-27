@@ -9,7 +9,7 @@
   "remove": "Remover {name}",
   "empty": "Ninguém por enquanto. Adicione quem mora aqui. Nada sobre a pessoa é compartilhado até ela permitir.",
   "emptyMember": "Não há ninguém para mostrar. Um administrador pode adicionar você.",
-  "privacy": "O que uma pessoa não compartilha fica oculto para todos, inclusive administradores. Um celular ligado a uma pessoa não mostra valores na própria página.",
+  "privacy": "O que uma pessoa não compartilha fica oculto para todos, inclusive administradores. Um celular vinculado a uma pessoa não mostra valores na própria página. Só essa pessoa pode desvinculá-lo.",
   "since": "{state} desde {time}",
   "byHand": "Informado à mão",
   "unconfirmed": "Não confirmado: os dispositivos estão sem resposta",
@@ -54,5 +54,9 @@
     "minutesHelp": "Para que uma perda rápida de conexão não pareça uma saída. De 1 a 60.",
     "minutesInvalid": "Informe um número de minutos de 1 a 60.",
     "pin": "Mudar quem pode abrir a casa: {name}"
+  },
+  "release": {
+    "label": "Desvincular meus dispositivos",
+    "help": "Eles voltam a mostrar os valores nas próprias páginas, e um administrador pode vinculá-los a outra pessoa."
   }
 }

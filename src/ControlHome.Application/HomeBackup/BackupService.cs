@@ -548,15 +548,27 @@ public sealed class BackupService(
         // Who is here already keeps their own card.
         var usedAccounts = (await db.People.Select(p => p.UserId).ToListAsync(cancellationToken)).ToHashSet();
         var knownPeople = (await db.People.Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
-        foreach (var record in backup.People.Where(p => !knownPeople.Contains(p.Id)))
+        foreach (var record in backup.People)
         {
+            if (knownPeople.Contains(record.Id))
+            {
+                await RelinkAsync(p => p.Id == record.Id, record);
+                continue;
+            }
+
             Guid? account = null;
             if (record.UserName is not null)
             {
                 account = (await userManager.FindByNameAsync(record.UserName))?.Id;
-                if (account is null || !usedAccounts.Add(account))
+                if (account is null)
                 {
                     continue; // Without their account the Admins would manage them.
+                }
+
+                if (!usedAccounts.Add(account))
+                {
+                    await RelinkAsync(p => p.UserId == account, record);
+                    continue;
                 }
             }
 
@@ -569,6 +581,15 @@ public sealed class BackupService(
                 CreatedAtUtc = record.CreatedAtUtc,
                 Trackers = [.. record.Devices.Where(endpointIds.Contains).Select(e => new PersonTracker { PersonId = record.Id, EndpointId = e })],
             });
+        }
+
+        // Their devices are back: without the link everybody would see where they are.
+        async Task RelinkAsync(System.Linq.Expressions.Expression<Func<Person, bool>> whose, PersonRecord record)
+        {
+            if (await db.People.Include(p => p.Trackers).SingleOrDefaultAsync(whose, cancellationToken) is { Trackers.Count: 0 } person)
+            {
+                person.Trackers.AddRange(record.Devices.Where(endpointIds.Contains).Select(e => new PersonTracker { PersonId = person.Id, EndpointId = e }));
+            }
         }
 
         // The home had no devices, so scenes and automations left in it control nothing: the backup replaces them.

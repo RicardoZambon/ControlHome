@@ -36,6 +36,9 @@ public sealed partial class HomeRuntime(
     /// <summary>How often the waiting times are looked at (a report is looked at right away).</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(30);
 
+    /// <summary>A movement that could not be saved still starts automations when that works within this time.</summary>
+    private static readonly TimeSpan _owedFor = TimeSpan.FromMinutes(2);
+
     private const string PresentAttribute = "present";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -44,6 +47,10 @@ public sealed partial class HomeRuntime(
     // Devices that reported "present" since the last look, also when they took it back meanwhile.
     private readonly ConcurrentDictionary<Guid, bool> _cameHome = new();
     private volatile IReadOnlyList<Followed> _people = [];
+
+    // Seen movements that are not saved yet.
+    private readonly Dictionary<Guid, (PresenceState State, DateTimeOffset SeenAt)> _owed = [];
+    private bool _outdated;
     private IReadOnlyDictionary<Guid, (Guid? UserId, string Name, int Devices)> _linked = new Dictionary<Guid, (Guid? UserId, string Name, int Devices)>();
     private volatile HomeReading _reading = HomeReading.Empty;
     private CancellationTokenSource? _stopping;
@@ -93,6 +100,8 @@ public sealed partial class HomeRuntime(
             _people = [];
             _reading = HomeReading.Empty;
             _cameHome.Clear();
+            _owed.Clear();
+            _outdated = false;
             registry.SetPersonDevices(new HashSet<Guid>());
         }
         finally
@@ -110,8 +119,16 @@ public sealed partial class HomeRuntime(
             var result = await change(cancellationToken).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                // Saved: from here on a closed page must not keep the old state in memory.
-                Announce(_reading, await LoadAsync(CancellationToken.None).ConfigureAwait(false));
+                // Saved: from here on neither a closed page nor a database error may keep the old state in memory.
+                try
+                {
+                    Announce(_reading, await LoadAsync(CancellationToken.None).ConfigureAwait(false));
+                }
+                catch (Exception ex)
+                {
+                    _outdated = true;
+                    LogLookFailed(ex);
+                }
             }
 
             return result;
@@ -161,7 +178,7 @@ public sealed partial class HomeRuntime(
     /// <summary>A device of a person reported something.</summary>
     internal void OnReport(Guid endpointId, bool present)
     {
-        if (present)
+        if (present && _people.Any(p => p.Devices.Contains(endpointId)))
         {
             _cameHome[endpointId] = true;
         }
@@ -175,13 +192,28 @@ public sealed partial class HomeRuntime(
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (_outdated)
+            {
+                await LoadAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             var now = clock.Time.GetUtcNow();
             foreach (var person in _people)
             {
                 var readings = person.Devices.ToDictionary(d => d, d => _cameHome.TryRemove(d, out _) ? true : Read(d));
                 if (person.Watch.Next(readings, now, person.AwayAfter) is { } verdict && verdict.State != person.DeviceState)
                 {
-                    await MoveAsync(person, verdict, now, cancellationToken).ConfigureAwait(false);
+                    var owed = _owed.Remove(person.Id, out var seen) && seen.State == verdict.State && now - seen.SeenAt < _owedFor;
+                    var move = verdict with { Witnessed = verdict.Witnessed || owed };
+                    try
+                    {
+                        await MoveAsync(person, move, now, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch when (move.Witnessed)
+                    {
+                        _owed[person.Id] = (move.State, owed ? seen.SeenAt : now);
+                        throw;
+                    }
                 }
             }
         }
@@ -250,13 +282,26 @@ public sealed partial class HomeRuntime(
         registry.SetPersonDevices(await PersonDevices.LoadAsync(db, cancellationToken).ConfigureAwait(false));
 
         _linked = people.ToDictionary(p => p.Id, p => (p.UserId, p.Name, p.Trackers.Count));
+        _outdated = false;
         var known = _people.ToDictionary(p => p.Id);
         _people =
         [
             .. people.Where(p => p.Tracked && p.Trackers.Count > 0).Select(p =>
             {
                 var devices = p.Trackers.Select(t => t.EndpointId).Order().ToList();
-                var watch = known.TryGetValue(p.Id, out var same) && same.Devices.SequenceEqual(devices) ? same.Watch : new PresenceWatch();
+                PresenceWatch watch;
+                if (known.TryGetValue(p.Id, out var same) && same.Devices.SequenceEqual(devices))
+                {
+                    watch = same.Watch;
+                }
+                else
+                {
+                    // What these devices said before belongs to somebody else, or to a time without tracking.
+                    watch = new PresenceWatch();
+                    devices.ForEach(d => _cameHome.TryRemove(d, out _));
+                    _owed.Remove(p.Id);
+                }
+
                 return new Followed(p.Id, devices, TimeSpan.FromMinutes(p.AwayAfterMinutes), p.DeviceState, watch);
             }),
         ];
@@ -283,7 +328,7 @@ public sealed partial class HomeRuntime(
         }
     }
 
-    /// <summary>What a device says now; <c>null</c> when it is not reachable or has said nothing since the app started.</summary>
+    /// <summary>What a device says now; <c>null</c> when it is not reachable or has said nothing since it was last out of reach.</summary>
     private bool? Read(Guid endpointId) =>
         registry.Find(new AttributeRef(endpointId, CapabilityIds.Presence, PresentAttribute)) is { } attribute
         && registry.FindDevice(attribute.DeviceId) is { Availability: Availability.Online }

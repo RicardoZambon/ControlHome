@@ -55,7 +55,7 @@ public sealed class NotificationSender(IServiceScopeFactory scopes, IRealtimePub
             var now = clock.Time.GetUtcNow();
             var title = Fit(draft.Title, Notification.TitleMaxLength)!;
             var message = Fit(draft.Message, Notification.MessageMaxLength);
-            var unread = (await db.Notifications
+            var unread = (await db.Notifications.AsNoTracking()
                     .Where(n => userIds.Contains(n.UserId)
                         && n.ReadAtUtc == null
                         && n.AutomationId == draft.AutomationId
@@ -68,8 +68,13 @@ public sealed class NotificationSender(IServiceScopeFactory scopes, IRealtimePub
                 .ToDictionary(g => g.Key, g => g.MaxBy(n => n.LastAtUtc)!);
             foreach (var userId in userIds)
             {
+                // Each recipient alone: somebody who reads or deletes theirs right now changes nothing for the others.
                 var quiet = false;
-                if (unread.TryGetValue(userId, out var row))
+                if (unread.TryGetValue(userId, out var row)
+                    && await db.Notifications
+                        .Where(n => n.Id == row.Id && n.ReadAtUtc == null)
+                        .ExecuteUpdateAsync(s => s.SetProperty(n => n.Count, n => n.Count + 1).SetProperty(n => n.LastAtUtc, now), cancellationToken)
+                        .ConfigureAwait(false) > 0)
                 {
                     quiet = now - row.LastAtUtc < QuietFor;
                     row.Count++;
@@ -89,12 +94,25 @@ public sealed class NotificationSender(IServiceScopeFactory scopes, IRealtimePub
                         LastAtUtc = now,
                     };
                     db.Notifications.Add(row);
+                    try
+                    {
+                        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (DbUpdateException)
+                    {
+                        db.Notifications.Remove(row); // Not saved, so this only forgets it.
+                        if ((await scope.ServiceProvider.GetRequiredService<Household>().AccountsAsync().ConfigureAwait(false)).Any(a => a.Id == userId))
+                        {
+                            throw;
+                        }
+
+                        continue; // The account was deleted in the meantime.
+                    }
                 }
 
                 sent.Add((userId, new NotificationReceivedDto(NotificationDto.From(row), quiet)));
             }
 
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {

@@ -5587,7 +5587,7 @@
           "People"
         ],
         "summary": "Adds a person. They are not tracked and not shared.",
-        "description": "400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked.",
+        "description": "400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked. Only the person takes a device away from somebody with an account: 403 people.only_the_person.",
         "operationId": "createPerson",
         "requestBody": {
           "content": {
@@ -5679,7 +5679,7 @@
           "People"
         ],
         "summary": "Changes a person's name, devices and waiting time.",
-        "description": "400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked.",
+        "description": "400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked. Only the person takes a device away from somebody with an account: 403 people.only_the_person.",
         "operationId": "updatePerson",
         "parameters": [
           {
@@ -5790,6 +5790,7 @@
           "People"
         ],
         "summary": "Removes a person. Their account stays.",
+        "description": "Somebody with an account gives their devices free first: 403 people.only_the_person.",
         "operationId": "deletePerson",
         "parameters": [
           {
@@ -5888,6 +5889,89 @@
           },
           "required": true
         },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{id}/devices": {
+      "delete": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Gives the person's devices free: they show their values again.",
+        "description": "Only the person, or an Admin for somebody without an account: 403 people.only_the_person.",
+        "operationId": "releasePersonDevices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "401": {
             "description": "Unauthorized",

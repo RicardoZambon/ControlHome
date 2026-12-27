@@ -119,7 +119,10 @@ public sealed class PeopleService(
         }, cancellationToken);
     }
 
-    /// <summary>Errors: 404 <c>people.not_found</c>; 409 <c>runtime.standby</c>; 503 <c>runtime.starting</c>.</summary>
+    /// <summary>
+    /// Errors: 404 <c>people.not_found</c>; 403 <c>people.only_the_person</c> while devices of somebody with an account are
+    /// linked; 409 <c>runtime.standby</c>; 503 <c>runtime.starting</c>.
+    /// </summary>
     public async Task<Result> DeleteAsync(Guid id, CommandPrincipal admin, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(admin);
@@ -130,6 +133,11 @@ public sealed class PeopleService(
             if (deleted is null)
             {
                 return NotFound();
+            }
+
+            if (deleted.Trackers.Count > 0 && !CanTakeDevices(deleted, admin))
+            {
+                return OnlyThePerson();
             }
 
             db.People.Remove(deleted);
@@ -184,6 +192,28 @@ public sealed class PeopleService(
     }
 
     /// <summary>
+    /// The person gives their devices free: they show their values again and can be linked to somebody else. Only the person:
+    /// otherwise an Admin could take a phone from somebody private and follow it. 403 <c>people.only_the_person</c>.
+    /// </summary>
+    public Task<Result<PersonDto>> ReleaseDevicesAsync(Guid id, CommandPrincipal by, CancellationToken cancellationToken) =>
+        ChangeAsync(id, by, async (person, token) =>
+        {
+            if (!CanDecide(person, by))
+            {
+                return OnlyThePerson();
+            }
+
+            if (person.Trackers.Count > 0)
+            {
+                person.Trackers.Clear();
+                person.ForgetDevices();
+                await AuditAsync(AuditActions.PersonUpdated, person, ["devices"], token);
+            }
+
+            return Result.Success();
+        }, cancellationToken);
+
+    /// <summary>
     /// "I am home" or "I am away" by hand. It holds until the devices say something new, and never lets an automation send a
     /// safety-critical command. 403 <c>people.only_the_person</c>.
     /// </summary>
@@ -213,6 +243,9 @@ public sealed class PeopleService(
 
     /// <summary>The person, or an Admin for somebody without an account.</summary>
     private static bool CanDecide(Person person, CommandPrincipal who) => person.UserId is null ? IsAdmin(who) : IsMe(person, who);
+
+    /// <summary>An Admin links devices to anybody, but takes none from somebody with an account.</summary>
+    private static bool CanTakeDevices(Person person, CommandPrincipal who) => person.UserId is null || IsMe(person, who);
 
     private static AppError NotFound() => AppError.NotFound(ErrorCodes.PeopleNotFound, "No such person.");
 
@@ -303,6 +336,11 @@ public sealed class PeopleService(
         if (usable != ids.Count)
         {
             return FieldError("endpointIds", ErrorCodes.PeopleDeviceNotUsable);
+        }
+
+        if (!person.Trackers.All(t => ids.Contains(t.EndpointId)) && !CanTakeDevices(person, admin))
+        {
+            return OnlyThePerson();
         }
 
         if (await db.PersonTrackers.AnyAsync(t => ids.Contains(t.EndpointId) && t.PersonId != person.Id, cancellationToken))

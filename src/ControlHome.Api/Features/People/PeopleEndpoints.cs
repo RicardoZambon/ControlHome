@@ -11,7 +11,8 @@ public static class PeopleEndpoints
 {
     private const string DevicesDescription =
         "400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, " +
-        "other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked.";
+        "other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked. Only the person takes a device " +
+        "away from somebody with an account: 403 people.only_the_person.";
 
     public static IEndpointRouteBuilder MapPeopleEndpoints(this IEndpointRouteBuilder app)
     {
@@ -50,6 +51,7 @@ public static class PeopleEndpoints
         people.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("deletePerson")
             .WithSummary("Removes a person. Their account stays.")
+            .WithDescription("Somebody with an account gives their devices free first: 403 people.only_the_person.")
             .RequireAuthorization(AuthorizationPolicies.Admin)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -59,6 +61,15 @@ public static class PeopleEndpoints
             .WithName("setPersonSharing")
             .WithSummary("Whether the person's devices count, and whether the household sees where they are.")
             .WithDescription("The person decides. An Admin may switch both off, never on: 403 people.only_the_person.")
+            .RequireAuthorization(AuthorizationPolicies.Viewer)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        people.MapDelete("/{id:guid}/devices", ReleaseDevicesAsync)
+            .WithName("releasePersonDevices")
+            .WithSummary("Gives the person's devices free: they show their values again.")
+            .WithDescription("Only the person, or an Admin for somebody without an account: 403 people.only_the_person.")
             .RequireAuthorization(AuthorizationPolicies.Viewer)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -112,6 +123,13 @@ public static class PeopleEndpoints
         PeopleService people,
         CancellationToken cancellationToken) =>
         (await people.SetSharingAsync(id, request, CommandPrincipals.FromUser(user), cancellationToken)).ToHttpResult();
+
+    private static async Task<Results<Ok<PersonDto>, ProblemHttpResult>> ReleaseDevicesAsync(
+        Guid id,
+        ClaimsPrincipal user,
+        PeopleService people,
+        CancellationToken cancellationToken) =>
+        (await people.ReleaseDevicesAsync(id, CommandPrincipals.FromUser(user), cancellationToken)).ToHttpResult();
 
     private static async Task<Results<Ok<PersonDto>, ProblemHttpResult>> SetStateAsync(
         Guid id,

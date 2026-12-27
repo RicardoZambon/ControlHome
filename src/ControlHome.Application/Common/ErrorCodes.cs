@@ -203,6 +203,9 @@ public static class ErrorCodes
     /// <summary>A change of the mode never starts a safety-critical command.</summary>
     public const string AutomationsModeNotSafetyCritical = "automations.mode_not_safety_critical";
 
+    /// <summary>With a safety-critical command, presence must name the person: anybody may join the household.</summary>
+    public const string AutomationsPersonRequired = "automations.person_required";
+
     // People and notifications
     public const string PeopleNotFound = "people.not_found";
 
@@ -211,6 +214,9 @@ public static class ErrorCodes
     public const string PeopleAccountInUse = "people.account_in_use";
     public const string PeopleDeviceNotUsable = "people.device_not_usable";
     public const string PeopleDeviceInUse = "people.device_in_use";
+
+    /// <summary>A device that belongs to a person is not replaced: its history would show where they were.</summary>
+    public const string PeopleDeviceNotReplaceable = "people.device_not_replaceable";
     public const string PeopleTooManyDevices = "people.too_many_devices";
     public const string NotificationsNotFound = "notifications.not_found";
 

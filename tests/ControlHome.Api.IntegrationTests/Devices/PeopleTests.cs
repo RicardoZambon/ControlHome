@@ -119,7 +119,30 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         rule.Problems.ShouldContain(p => p.Code == "automations.person_device");
         (await RunsAsync(admin, rule.Id)).ShouldBeEmpty();
 
-        // Without the person it is a device like any other, and the time in between is not in its history.
+        // An Admin cannot take the phone back to look at it, also not by way of another device.
+        using (var kept = await admin.DeleteAsync($"/api/people/{person.Id}", Ct))
+        {
+            await kept.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "people.only_the_person");
+        }
+
+        using (var kept = await admin.PutAsJsonAsync($"/api/people/{person.Id}", new UpdatePersonRequest("Ana", [], 10), Ct))
+        {
+            await kept.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "people.only_the_person");
+        }
+
+        using (var kept = await admin.DeleteAsync($"/api/people/{person.Id}/devices", Ct))
+        {
+            await kept.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "people.only_the_person");
+        }
+
+        var other = (await admin.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Single(d => d.Name == "Phone 2");
+        using (var kept = await admin.PostAsJsonAsync($"/api/devices/{phone.Id}/replace", new ReplaceDeviceRequest(other.Id), Ct))
+        {
+            await kept.ShouldBeProblemAsync(HttpStatusCode.Conflict, "people.device_not_replaceable");
+        }
+
+        // Once the person gives it free it is a device like any other, and the time in between is not in its history.
+        (await ReleaseAsync(member, person)).EndpointIds.ShouldBeEmpty();
         using (var deleted = await admin.DeleteAsync($"/api/people/{person.Id}", Ct))
         {
             await deleted.ShouldHaveStatusAsync(HttpStatusCode.NoContent);
@@ -180,6 +203,49 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
     }
 
     [Fact]
+    public async Task What_a_phone_said_before_it_was_silent_is_no_arrival_and_no_departure()
+    {
+        var (admin, member, _) = await SignInAllAsync();
+        var (person, present) = await AnaAsync(admin, member);
+        var phone = (await admin.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Single(d => d.Name == "Phone 1");
+        var arrives = await CreateAsync(admin, "Welcome", new([new PresenceTrigger(PresenceEvent.Arrives, person.Id)], null, [new NotifyAction("Ana is here")]));
+
+        // "Not present", then silence, then only "I can be reached again": nobody knows, however long it takes.
+        await InjectAsync(admin, present, StateValue.False);
+        await ReportAsync(admin, phone, "Offline");
+        await ReportAsync(admin, phone, "Online");
+        await RecordingRealtimePublisher.WaitUntilAsync(async () => (await FindAsync(member, person))!.Unconfirmed, "it is not confirmed");
+        await AdvanceAsync(admin, 3600);
+        (await FindAsync(member, person))!.State.ShouldBe(PresenceState.Home);
+
+        // Away, and home again while nobody could hear the phone: true, but no arrival that starts something.
+        await LeaveAsync(admin, member, person, present);
+        await ReportAsync(admin, phone, "Offline");
+        await ReportAsync(admin, phone, "Online");
+        await RecordingRealtimePublisher.WaitUntilAsync(async () => (await FindAsync(member, person))!.Unconfirmed, "it is not confirmed");
+        await InjectAsync(admin, present, StateValue.True);
+        await WaitForPersonAsync(member, person, PresenceState.Home);
+        await Task.Delay(300, Ct);
+        (await RunsAsync(member, arrives.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task What_a_phone_said_without_tracking_counts_for_nothing_later()
+    {
+        var (admin, member, _) = await SignInAllAsync();
+        var phone = await PhoneAsync(admin);
+        var present = AttributeId(phone, CapabilityIds.Presence, "present");
+        var person = await AddAsync(admin, "Ana", await UserIdAsync(admin, "member"), phone);
+        await InjectAsync(admin, present, StateValue.True);
+        await InjectAsync(admin, present, StateValue.False);
+        await Task.Delay(200, Ct);
+
+        await OkAsync(await ShareAsync(member, person, true, true));
+        await Task.Delay(300, Ct);
+        (await FindAsync(member, person))!.State.ShouldBe(PresenceState.Unknown);
+    }
+
+    [Fact]
     public async Task The_movement_of_a_private_person_reaches_only_their_own_pages()
     {
         var (admin, member, _) = await SignInAllAsync();
@@ -195,6 +261,17 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         told.ShouldAllBe(ids => ids.Count == 1 && ids[0] == memberId);
         Factory.Realtime.Messages.ShouldNotContain(m => m.Name == HomeHubMessages.DevicesChanged);
         (await RunsAsync(member, household.Id)).ShouldBeEmpty();
+
+        // With sharing, a run about a movement is announced to Admins and Members only: a Viewer could time it.
+        await OkAsync(await ShareAsync(member, person, true, true));
+        Factory.Realtime.Clear();
+        await SetStateAsync(member, person, PresenceState.Away);
+        await WaitForRunAsync(member, household.Id);
+        await Task.Delay(500, Ct);
+        var viewerId = await UserIdAsync(admin, "viewer");
+        var announced = Factory.Realtime.Messages.Where(m => m.Name == HomeHubMessages.AutomationsChanged).ToList();
+        announced.ShouldNotBeEmpty();
+        announced.ShouldAllBe(m => m.Payload is IReadOnlyList<Guid> && !((IReadOnlyList<Guid>)m.Payload!).Contains(viewerId));
     }
 
     [Fact]
@@ -214,6 +291,18 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
             (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("automations.mode_not_safety_critical");
         }
 
+        // Neither as a condition, and the household is refused too: it grows when somebody starts to share.
+        foreach (var (code, trigger, condition) in new (string, AutomationTrigger, AutomationCondition?)[]
+        {
+            ("automations.mode_not_safety_critical", new TimeTrigger("03:00"), new NotCondition(new ModeCondition(HomeMode.Away))),
+            ("automations.person_required", new PresenceTrigger(PresenceEvent.Arrives), null),
+            ("automations.person_required", new TimeTrigger("03:00"), new PresenceCondition(PresenceState.Home)),
+        })
+        {
+            using var refused = await SaveAsync(admin, "Household", new([trigger], condition, [unlock]), allowSafetyCritical: true);
+            (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain(code);
+        }
+
         var automation = await ApproveAsync(admin, "Open for Ana", new([new PresenceTrigger(PresenceEvent.Arrives, person.Id)], null, [unlock]));
         await LeaveAsync(admin, member, person, present);
         await SetStateAsync(member, person, PresenceState.Home);
@@ -227,16 +316,23 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         await WaitForStateAsync(admin, lockState, StateValue.String("unlocked"));
 
         // Another phone could open the door: the Admin confirms it with the PIN.
-        using (var noPin = await admin.PutAsJsonAsync($"/api/people/{person.Id}", new UpdatePersonRequest("Ana", [], 10), Ct))
+        var phones = (await admin.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!
+            .Where(d => d.Name.StartsWith("Phone ", StringComparison.Ordinal))
+            .Select(d => MainEndpoint(d).Id)
+            .ToList();
+        using (var noPin = await admin.PutAsJsonAsync($"/api/people/{person.Id}", new UpdatePersonRequest("Ana", phones, 10), Ct))
         {
             await noPin.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "safety.step_up_required");
         }
 
         await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
-        await OkAsync(await admin.PutAsJsonAsync($"/api/people/{person.Id}", new UpdatePersonRequest("Ana", [], 10), Ct));
+        await OkAsync(await admin.PutAsJsonAsync($"/api/people/{person.Id}", new UpdatePersonRequest("Ana", phones, 10), Ct));
         (await NotificationsAsync(member)).ShouldContain(n => n.Code == NotificationCodes.PersonDevicesChanged);
-        var now = (await FindAsync(member, person))!;
-        (now.State, now.Tracked).ShouldBe((PresenceState.Unknown, true));
+        (await FindAsync(admin, person))!.EndpointIds!.Count.ShouldBe(2);
+
+        // Less devices open less: the person needs nobody's PIN to take them back.
+        var released = await ReleaseAsync(member, person);
+        (released.State, released.Tracked).ShouldBe((PresenceState.Unknown, true));
     }
 
     [Fact]
@@ -384,6 +480,13 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
 
     private static Task<HttpResponseMessage> ShareAsync(HttpClient client, PersonDto person, bool tracked, bool shared) =>
         client.PutAsJsonAsync($"/api/people/{person.Id}/sharing", new SetPersonSharingRequest(tracked, shared), Ct);
+
+    private static async Task<PersonDto> ReleaseAsync(HttpClient client, PersonDto person)
+    {
+        using var response = await client.DeleteAsync($"/api/people/{person.Id}/devices", Ct);
+        await response.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<PersonDto>(Ct))!;
+    }
 
     private static async Task SetStateAsync(HttpClient client, PersonDto person, PresenceState state) =>
         await OkAsync(await client.PutAsJsonAsync($"/api/people/{person.Id}/state", new SetPersonStateRequest(state), Ct));

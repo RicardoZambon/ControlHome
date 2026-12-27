@@ -23,6 +23,9 @@ public interface IRealtimePublisher
 
     Task AutomationsChangedAsync(CancellationToken cancellationToken);
 
+    /// <summary>Only to these accounts: about runs that not everybody may see.</summary>
+    Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken);
+
     Task HomeChangedAsync(CancellationToken cancellationToken);
 
     /// <summary>Only to these accounts: the message alone tells that somebody moved.</summary>
@@ -51,6 +54,8 @@ public sealed class NullRealtimePublisher : IRealtimePublisher
     public Task SystemStatusChangedAsync(SystemStatusDto status, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task AutomationsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task HomeChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

@@ -782,7 +782,8 @@
       "step_failed": "This step failed unexpectedly.",
       "person_device": "This device belongs to a person, so its values are hidden. Use the person instead.",
       "person_not_shared": "This person doesn't share where they are.",
-      "mode_not_safety_critical": "A change of the home mode never unlocks or opens anything. Use another trigger or remove the critical action."
+      "mode_not_safety_critical": "The home mode never helps to unlock or open anything. Use something else or remove the critical action.",
+      "person_required": "With an action that unlocks or opens something, choose a person. The household can change without you."
     },
     "scenes": {
       "not_found": "This scene doesn't exist any more.",
@@ -790,11 +791,12 @@
     },
     "people": {
       "not_found": "This person is no longer here.",
-      "only_the_person": "Only the person can decide this.",
+      "only_the_person": "Only the person can decide this. They can do it on the People page.",
       "account_in_use": "This account already belongs to a person.",
       "device_not_usable": "This device can't tell whether somebody is home.",
       "device_in_use": "This device already belongs to another person.",
-      "too_many_devices": "That's more devices than a person can have."
+      "too_many_devices": "That's more devices than a person can have.",
+      "device_not_replaceable": "This device belongs to a person, so it cannot be replaced. The person unlinks it first."
     },
     "notifications": {
       "not_found": "This notification is already gone."

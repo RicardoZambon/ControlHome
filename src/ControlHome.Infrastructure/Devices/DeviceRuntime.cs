@@ -82,9 +82,11 @@ public sealed partial class DeviceRuntime(
             if (IsActive)
             {
                 await automations.StopAsync().ConfigureAwait(false);
-                await home.StopAsync().ConfigureAwait(false);
                 await supervisor.StopAllAsync().ConfigureAwait(false);
                 await processor.StopAsync().ConfigureAwait(false);
+
+                // After the last report: until then it knows which values nobody may see.
+                await home.StopAsync().ConfigureAwait(false);
                 await writeBehind.StopAsync(cancellationToken).ConfigureAwait(false);
                 await realtime.FlushAsync().ConfigureAwait(false);
                 cache.Invalidate();

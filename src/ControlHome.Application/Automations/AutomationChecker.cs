@@ -231,6 +231,21 @@ public sealed class AutomationChecker(IControlHomeDb db)
                     check.Critical.Count == 0 || triggers[i] is not ModeTrigger,
                     At("definition.triggers", i),
                     ErrorCodes.AutomationsModeNotSafetyCritical);
+
+                // The household grows when somebody starts to share: the Admin approves for named people only.
+                check.Require(
+                    check.Critical.Count == 0 || triggers[i] is not PresenceTrigger { PersonId: null },
+                    At("definition.triggers", i),
+                    ErrorCodes.AutomationsPersonRequired);
+            }
+
+            if (check.Critical.Count > 0)
+            {
+                foreach (var part in SafeFlatten(definition.Condition))
+                {
+                    check.Require(part is not ModeCondition, "definition.condition", ErrorCodes.AutomationsModeNotSafetyCritical);
+                    check.Require(part is not PresenceCondition { PersonId: null }, "definition.condition", ErrorCodes.AutomationsPersonRequired);
+                }
             }
 
             return check.Finish(isAllowed);

@@ -104,6 +104,7 @@ public sealed class EndpointContractTests(NoDatabaseApiFactory factory) : IClass
         { "PUT", "/api/people/{id:guid}", "updatePerson", AuthorizationPolicies.Admin, null },
         { "DELETE", "/api/people/{id:guid}", "deletePerson", AuthorizationPolicies.Admin, null },
         { "PUT", "/api/people/{id:guid}/sharing", "setPersonSharing", AuthorizationPolicies.Viewer, null },
+        { "DELETE", "/api/people/{id:guid}/devices", "releasePersonDevices", AuthorizationPolicies.Viewer, null },
         { "PUT", "/api/people/{id:guid}/state", "setPersonState", AuthorizationPolicies.Viewer, null },
         { "GET", "/api/notifications", "listNotifications", AuthorizationPolicies.Viewer, null },
         { "POST", "/api/notifications/read", "readNotifications", AuthorizationPolicies.Viewer, null },

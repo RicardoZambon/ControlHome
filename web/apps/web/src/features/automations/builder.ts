@@ -292,8 +292,13 @@ function attributeError(
 }
 
 /** Without a person it is about everybody who shares where they are. */
-function personError(facts: HomeFacts, personId: string | null | undefined): string | undefined {
-  if (!personId) return undefined
+function personError(
+  facts: HomeFacts,
+  personId: string | null | undefined,
+  critical: boolean,
+): string | undefined {
+  // The household grows when somebody starts to share, so it opens nothing.
+  if (!personId) return critical ? 'automations.person_required' : undefined
   const person = facts.people.get(personId)
   if (!person) return MISSING
   return person.shared ? undefined : 'automations.person_not_shared'
@@ -332,13 +337,17 @@ function triggerErrors(
     case 'threshold':
       return [attributeError(facts, trigger), rangeError(trigger), secondsError(trigger.forSeconds ?? 0, 0)]
     case 'presence':
-      return [personError(facts, trigger.personId)]
+      return [personError(facts, trigger.personId, critical)]
     case 'mode':
       return [critical ? 'automations.mode_not_safety_critical' : undefined]
   }
 }
 
-function conditionErrors(facts: HomeFacts, condition: AutomationCondition): (string | undefined)[] {
+function conditionErrors(
+  facts: HomeFacts,
+  condition: AutomationCondition,
+  critical: boolean,
+): (string | undefined)[] {
   switch (condition.type) {
     case 'state':
       return [attributeError(facts, condition) ?? (condition.is.kind === 'null' ? REQUIRED : undefined)]
@@ -351,7 +360,9 @@ function conditionErrors(facts: HomeFacts, condition: AutomationCondition): (str
         condition.before && !isTime(condition.before) ? 'automations.invalid_time' : undefined,
       ]
     case 'presence':
-      return [personError(facts, condition.personId)]
+      return [personError(facts, condition.personId, critical)]
+    case 'mode':
+      return [critical ? 'automations.mode_not_safety_critical' : undefined]
     default:
       return []
   }
@@ -399,7 +410,7 @@ export function draftErrors(facts: HomeFacts, draft: AutomationDraft): DraftErro
     collect(errors, `triggers[${index}]`, triggerErrors(facts, value, critical)),
   )
   draft.conditions.forEach(({ value }, index) =>
-    collect(errors, `conditions[${index}]`, conditionErrors(facts, value.condition)),
+    collect(errors, `conditions[${index}]`, conditionErrors(facts, value.condition, critical)),
   )
   draft.actions.forEach(({ value }, index) =>
     collect(errors, `actions[${index}]`, actionErrors(facts, value)),

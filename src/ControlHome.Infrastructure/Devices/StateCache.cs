@@ -112,6 +112,18 @@ public sealed class StateCache
         return new StateApplyResult(StateApplyOutcome.Changed, previous, changed);
     }
 
+    /// <summary>
+    /// Nobody could hear the device for a while: its value counts as restored until it reports again. Single writer, like
+    /// <see cref="Apply"/>.
+    /// </summary>
+    public void Unconfirm(int attributeId)
+    {
+        if (_states.TryGetValue(attributeId, out var state) && !state.Restored)
+        {
+            _states[attributeId] = state with { Restored = true };
+        }
+    }
+
     public bool TryGet(int attributeId, out CachedState state) => _states.TryGetValue(attributeId, out state!);
 
     public IReadOnlyList<KeyValuePair<int, CachedState>> Snapshot() => [.. _states];

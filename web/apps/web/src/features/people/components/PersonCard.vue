@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { setPersonSharing, setPersonState, type PersonDto, type PresenceState } from '@controlhome/api-client'
+import {
+  releasePersonDevices,
+  setPersonSharing,
+  setPersonState,
+  type PersonDto,
+  type PresenceState,
+} from '@controlhome/api-client'
 import { Badge, Button, Label, Switch, ToggleGroup, ToggleGroupItem } from '@controlhome/ui'
 import { House, LogOut, Pencil, Trash2 } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
@@ -45,6 +51,9 @@ function setState(value: unknown): void {
   // Pressing the chosen one again keeps it, but now by hand.
   const state = (typeof value === 'string' && value ? value : props.person.state) as PresenceState
   void send(async () => unwrap(await setPersonState({ path: { id: props.person.id }, body: { state } })))
+}
+function release(): void {
+  void send(async () => unwrap(await releasePersonDevices({ path: { id: props.person.id } })))
 }
 function setSharing(change: { tracked?: boolean; shared?: boolean }): void {
   const { tracked, shared } = { ...props.person, ...change }
@@ -124,6 +133,12 @@ function setSharing(change: { tracked?: boolean; shared?: boolean }): void {
             {{ t(`people.${key}.help`, { minutes: person.awayAfterMinutes }) }}
           </p>
         </div>
+      </div>
+      <div v-if="person.canDecide && person.endpointIds?.length" class="grid justify-items-start gap-1.5">
+        <Button variant="outline" size="sm" :disabled="busy" @click="release">
+          {{ t('people.release.label') }}
+        </Button>
+        <p class="text-sm text-muted-foreground">{{ t('people.release.help') }}</p>
       </div>
       <p v-if="!person.canDecide" class="text-sm text-muted-foreground">
         {{ t('people.onlyThey', { name: person.name }) }}

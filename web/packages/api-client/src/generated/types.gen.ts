@@ -5597,6 +5597,49 @@ export type SetPersonSharingResponses = {
 
 export type SetPersonSharingResponse = SetPersonSharingResponses[keyof SetPersonSharingResponses];
 
+export type ReleasePersonDevicesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/people/{id}/devices';
+};
+
+export type ReleasePersonDevicesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type ReleasePersonDevicesError = ReleasePersonDevicesErrors[keyof ReleasePersonDevicesErrors];
+
+export type ReleasePersonDevicesResponses = {
+    /**
+     * OK
+     */
+    200: PersonDto;
+};
+
+export type ReleasePersonDevicesResponse = ReleasePersonDevicesResponses[keyof ReleasePersonDevicesResponses];
+
 export type SetPersonStateData = {
     body: SetPersonStateRequest;
     path: {

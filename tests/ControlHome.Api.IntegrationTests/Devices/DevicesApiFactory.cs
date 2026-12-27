@@ -168,7 +168,12 @@ public sealed class RecordingRealtimePublisher(HomeHubPublisher inner) : IRealti
     public Task SystemStatusChangedAsync(SystemStatusDto status, CancellationToken cancellationToken) =>
         RecordAsync(HomeHubMessages.SystemStatusChanged, status, () => inner.SystemStatusChangedAsync(status, cancellationToken));
 
-    public Task AutomationsChangedAsync(CancellationToken cancellationToken) => inner.AutomationsChangedAsync(cancellationToken);
+    /// <summary>The payload is the accounts it goes to; nothing for everybody.</summary>
+    public Task AutomationsChangedAsync(CancellationToken cancellationToken) =>
+        RecordAsync(HomeHubMessages.AutomationsChanged, null, () => inner.AutomationsChangedAsync(cancellationToken));
+
+    public Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) =>
+        RecordAsync(HomeHubMessages.AutomationsChanged, userIds, () => inner.AutomationsChangedAsync(userIds, cancellationToken));
 
     public Task HomeChangedAsync(CancellationToken cancellationToken) => inner.HomeChangedAsync(cancellationToken);
 
