@@ -196,8 +196,8 @@ holds objects and arrays only) and JSON objects/arrays in `Json` (`AttributeStat
 - **Gated commands:** `CommandDefinition.GateAttribute` names a boolean attribute that must be true
   (`applianceCycle.start|pause|stop` need `remoteControlEnabled`).
 - **Safety flags:** `SafetyCritical` (`lock.unlock`, `doorOpener.open`, `alarmPanel.disarm`) or per device class
-  (`SafetyCriticalForDeviceClasses`: `cover.open` and `cover.setPosition` on `gate`/`garage`); ask
-  `IsSafetyCriticalFor(deviceClass)`. `FailSafe`: `lock.lock`, `cover.close`.
+  (`SafetyCriticalForDeviceClasses`: `cover.open` and `cover.setPosition` on `gate`/`garage`/`door`); ask
+  `IsSafetyCriticalFor(deviceClass)`. `FailSafe`: `lock.lock`, `cover.close`, `cover.stop`.
 - **Units:** connectors convert values to canonical units (W, Wh, °C, %) before reporting them.
 
 ### Endpoint or child device?
@@ -583,13 +583,17 @@ and deleting an integration never waits on years of history. Times are UTC `date
 
 - **Principals:** `User(role)`, `System(automation or scene, runId)`, `Kiosk(token)`. `DeviceCommandService` authorizes
   and audits **every** command.
-- **Safety-critical commands:** `lock.unlock`, `doorOpener.open`, `cover.open` (gate or garage), `alarmPanel.disarm`.
+- **Safety-critical commands:** `lock.unlock`, `doorOpener.open`, `cover.open` (gate, garage or door), `alarmPanel.disarm`.
+  - The app cannot recognize a gate on a plain relay. An Admin turns on "Ask for the safety PIN" for that control
+    (`Endpoint.RequiresPin`, `PUT /api/endpoints/{id}/pin`, audited): then all its commands except the fail-safe ones are
+    safety-critical. It only adds protection. Turning it off needs a step-up, so a session alone cannot remove it.
+    Backups keep it; replacing a device never drops it.
   - From the UI they need a **step-up per-user PIN**, valid for 60 s. Five failures in 15 min lock that user out of
     these commands.
   - Viewer and Kiosk can never send them.
   - Automations and scenes can send them only if an Admin sets `allowSafetyCritical` (audited), and **never when the
     trigger is unauthenticated**.
-  - Fail-safe directions (lock, close) are never restricted.
+  - Fail-safe directions (lock, close, stop) are never restricted.
   - Delivery is **at-most-once**: no retry or hedging, an idempotency key, and the UI control is disabled while the
     command is pending.
   - A toggle relay that has no contact sensor shows "state unknown" and asks for confirmation.

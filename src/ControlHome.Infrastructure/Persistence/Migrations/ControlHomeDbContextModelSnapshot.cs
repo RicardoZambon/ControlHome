@@ -19,7 +19,7 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("ch")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -338,6 +338,9 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("RequiresPin")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("RoomId")
                         .HasColumnType("int");

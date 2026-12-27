@@ -635,8 +635,8 @@ internal static class HaDeviceMapper
                 _ => DeviceClasses.Blind,
             };
 
-            // A garage door or gate decides the class whatever else the device has: opening it is safety-critical by class.
-            SetDeviceClass(deviceClass, deviceClass is DeviceClasses.Garage or DeviceClasses.Gate ? 5 : 20);
+            // A garage door, gate or door decides the class whatever else the device has: opening it is safety-critical by class.
+            SetDeviceClass(deviceClass, deviceClass is DeviceClasses.Garage or DeviceClasses.Gate or DeviceClasses.Door ? 5 : 20);
 
             if (config.Str("state_topic") is { Length: > 0 } stateTopic && Template(entity, "value_template", out var template))
             {

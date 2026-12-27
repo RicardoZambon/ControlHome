@@ -297,6 +297,26 @@ public sealed class HaDiscoveryTests
             .TryGetProperty("odd-1.command_template", out _).ShouldBeTrue();
     }
 
+    [Fact]
+    public void A_door_cover_decides_the_class_even_beside_a_lock()
+    {
+        const string Device = """ "device":{"identifiers":["entrance"],"name":"Entrance"} """;
+        var entities = new[]
+            {
+                ("homeassistant/lock/entrance/lock/config", $$"""{"command_topic":"e/lock/set","unique_id":"lock",{{Device}}}"""),
+                ("homeassistant/cover/entrance/door/config", $$"""{"device_class":"door","command_topic":"e/door/set","unique_id":"door",{{Device}}}"""),
+            }
+            .Select(c => HaDiscoveryParser.Parse(HaDiscoveryParser.ParseTopic(Prefix, c.Item1)!, c.Item2)!)
+            .ToList();
+
+        var entrance = HaDeviceMapper.Map(entities[0].DeviceKey, entities[0].Device, [.. entities.SelectMany(e => e.Entities)]);
+
+        entrance.Discovered.DeviceClass.ShouldBe(DeviceClasses.Door);
+        var door = entrance.Discovered.Endpoints.Single(e => e.Capabilities.Any(c => c.CapabilityId == CapabilityIds.Cover)).Key;
+        entrance.Plan(new DeviceCommandBatch(entities[0].DeviceKey, [new(door, CapabilityIds.Cover, "open", MqttFixtures.Parse("{}"))], "k"))
+            .SafetyCritical.ShouldBeTrue();
+    }
+
     private static HaDiscoveryMessage Parse(string topic) =>
         HaDiscoveryParser.Parse(HaDiscoveryParser.ParseTopic(Prefix, topic)!, _configs[topic])!;
 

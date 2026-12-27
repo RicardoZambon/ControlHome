@@ -40,6 +40,15 @@
     "added": "{name} agora é um favorito.",
     "removed": "{name} não é mais um favorito."
   },
+  "pin": {
+    "title": "Pedir o PIN de segurança",
+    "help": "Ative se este controle abre um portão ou uma porta. Assim, todo comando pede o PIN, exceto fechar, parar e trancar.",
+    "cover": "Hoje ele abre sem PIN.",
+    "on": "{name} agora pede o PIN de segurança.",
+    "off": "{name} não pede mais o PIN de segurança.",
+    "confirm": "Parar de pedir o PIN em {name}?",
+    "confirmAction": "Parar de pedir"
+  },
   "edit": {
     "title": "Editar dispositivo",
     "description": "O nome, o cômodo e o ícone são seus: a integração nunca os altera.",

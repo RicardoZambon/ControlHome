@@ -54,6 +54,11 @@ public sealed class DeviceReplaceTests(DevicesApiFactory factory) : DevicesTestB
             await favorite.ShouldHaveStatusAsync(HttpStatusCode.OK);
         }
 
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{oldEndpoint}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
         using (var place = await admin.PutAsJsonAsync("/api/placements", new PlaceRequest(oldEndpoint, null, floor.Id, 100, 100), Ct))
         {
             await place.ShouldHaveStatusAsync(HttpStatusCode.OK);
@@ -75,7 +80,7 @@ public sealed class DeviceReplaceTests(DevicesApiFactory factory) : DevicesTestB
         var replaced = (await response.Content.ReadFromJsonAsync<DeviceDetailDto>(Ct))!;
         (replaced.Id, replaced.Name, replaced.Icon).ShouldBe((newLight.Id, "Lustre", "lamp-ceiling"));
         var endpoint = replaced.Endpoints.Single();
-        (endpoint.Favorite, endpoint.RoomId).ShouldBe((true, (int?)sala));
+        (endpoint.Favorite, endpoint.RequiresPin, endpoint.RoomId).ShouldBe((true, true, (int?)sala));
         using (var gone = await viewer.GetAsync($"/api/devices/{oldLight.Id}", Ct))
         {
             await gone.ShouldBeProblemAsync(HttpStatusCode.NotFound, "devices.not_found");

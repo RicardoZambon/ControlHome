@@ -9,11 +9,13 @@ using System.Text.Json.Nodes;
 using ControlHome.Api.IntegrationTests.Files;
 using ControlHome.Api.IntegrationTests.Floors;
 using ControlHome.Application.Auth;
+using ControlHome.Application.Devices;
 using ControlHome.Application.HomeBackup;
 using ControlHome.Application.Floors;
 using ControlHome.Application.Integrations;
 using ControlHome.Application.Placements;
 using ControlHome.Application.Users;
+using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.HomeBackup;
 using ControlHome.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +50,12 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
             Ct))
         {
             await background.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var pinned = devicesBefore.First(d => d.DeviceClass == DeviceClasses.Outlet).Endpoints[0].Id;
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{pinned}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
         }
 
         // Without a passphrase: no secrets.
@@ -85,6 +93,7 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         var devicesAfter = await WaitForDevicesAsync(fresh, 21);
         devicesAfter.Select(d => (d.Id, d.Name)).ShouldBe(devicesBefore.Select(d => (d.Id, d.Name)), ignoreOrder: true);
         devicesAfter.SelectMany(d => d.Endpoints).Count(e => e.Favorite).ShouldBe(6);
+        devicesAfter.SelectMany(d => d.Endpoints).Where(e => e.RequiresPin).ShouldHaveSingleItem().Id.ShouldBe(pinned);
         var floorsAfter = (await fresh.GetFromJsonAsync<FloorSummaryDto[]>("/api/floors", Ct))!;
         floorsAfter.Select(f => (f.Name, f.Level, f.RoomCount)).ShouldBe(floorsBefore.Select(f => (f.Name, f.Level, f.RoomCount)));
         var groundAfter = await fresh.GetFloorAsync(floorsAfter[0].Id, Ct);

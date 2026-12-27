@@ -8,8 +8,8 @@ import { useControl } from './useControl'
 
 /**
  * `cover` (blinds, curtains, gates, garage doors): a window whose blind follows the position, the position as a
- * slider, and Open / Stop / Close. On a gate or garage, opening (also part-way) is safety-critical: the PIN dialog
- * opens first. Position 100 is fully open.
+ * slider, and Open / Stop / Close. On a gate, garage or door, and where an Admin asked for it, opening (also part-way)
+ * is safety-critical: the PIN dialog opens first. Position 100 is fully open.
  */
 const props = defineProps<CapabilityControlProps>()
 const control = useControl(props)
@@ -17,6 +17,7 @@ const { t } = control
 
 const SLATS = 12
 const isGate = computed(() => props.device.deviceClass === 'gate' || props.device.deviceClass === 'garage')
+const needsPin = computed(() => control.needsPin('open'))
 const position = computed(() => control.state.number('position'))
 const coverState = computed(() => control.state.string('coverState'))
 const moving = computed(() => coverState.value === 'opening' || coverState.value === 'closing')
@@ -147,7 +148,7 @@ function setPosition(value: number): void {
           :loading="control.pending('open')"
           @click="control.send('open')"
         >
-          <KeyRound v-if="isGate" aria-hidden="true" />
+          <KeyRound v-if="needsPin" aria-hidden="true" />
           <ArrowUp v-else aria-hidden="true" />
           {{ control.commandLabel('open') }}
         </Button>
@@ -170,7 +171,7 @@ function setPosition(value: number): void {
           {{ control.commandLabel('close') }}
         </Button>
       </div>
-      <p v-if="isGate && control.canControl.value" class="text-xs text-muted-foreground">
+      <p v-if="needsPin && control.canControl.value" class="text-xs text-muted-foreground">
         {{ t('device.cover.pinHint') }}
       </p>
     </div>
