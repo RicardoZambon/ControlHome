@@ -360,11 +360,14 @@ public sealed class AutomationTests(DevicesApiFactory factory) : AutomationsTest
             (await WaitForRunAsync(viewer, id)).Trace.Steps[0].Code.ShouldBe("safety.not_allowed");
         }
 
-        (await StateOfAsync(viewer, on)).ShouldBe(before);
         using (var byMember = await member.PostAsync($"/api/scenes/{scene.Id}/activate", null, Ct))
         {
-            await byMember.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "safety.step_up_required");
+            // A PIN does not help either: the scene itself is not approved for this control.
+            var result = (await byMember.Content.ReadFromJsonAsync<SceneActivationDto>(Ct))!.Results.ShouldHaveSingleItem();
+            (result.Succeeded, result.Code).ShouldBe((false, "safety.not_allowed"));
         }
+
+        (await StateOfAsync(viewer, on)).ShouldBe(before);
 
         using (var noApproval = await SaveAsync(admin, "New", new([new TimeTrigger("04:00")], null, [toggleAction])))
         {
