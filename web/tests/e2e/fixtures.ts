@@ -54,7 +54,7 @@ export async function resetApp(request: APIRequestContext): Promise<void> {
  */
 export async function completeSetup(
   request: APIRequestContext,
-  home: Partial<TestData['home']> = {},
+  home: Partial<TestData['home'] & { latitude: number; longitude: number }> = {},
 ): Promise<void> {
   const response = await request.post('/api/setup/complete', {
     headers: mutationHeaders(),
@@ -217,13 +217,17 @@ export async function reportAvailability(
   expect(response.status(), `POST availability ${availability}: ${await response.text()}`).toBe(204)
 }
 
-/** `POST /api/_test/clock`: moves the server's runtime clock forward (connector ticks, history rollups). */
-export async function advanceClock(request: APIRequestContext, seconds: number): Promise<void> {
+/**
+ * `POST /api/_test/clock`: moves the server's runtime clock forward (connector ticks, history rollups, automations).
+ * Returns the time it shows then.
+ */
+export async function advanceClock(request: APIRequestContext, seconds: number): Promise<string> {
   const response = await request.post('/api/_test/clock', {
     headers: mutationHeaders(),
     data: { advanceSeconds: seconds },
   })
   expect(response.status(), await response.text()).toBe(200)
+  return ((await response.json()) as { nowUtc: string }).nowUtc
 }
 
 /** The current value of `capability.attribute` of a device (`GET /api/devices`). */

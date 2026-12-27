@@ -1,0 +1,232 @@
+{
+  "title": "Automations",
+  "nav": "Automations",
+  "one": "Automation",
+  "new": "New automation",
+  "eyebrow": "Your home",
+  "description": "What your home does by itself, and scenes that set several devices at once.",
+  "newDescription": "Choose what starts it, what must be true, and what it does.",
+  "empty": "No automations yet. Create one to turn on the lights at sunset, for example.",
+  "emptyMember": "No automations yet. An admin can create them.",
+  "create": "Create automation",
+  "run": "Run now",
+  "off": "Switched off",
+  "nextRun": "Next: {time}",
+  "waiting": "Waiting for a trigger",
+  "unsaved": "You have unsaved changes.",
+  "enable": "Switch {name} on or off",
+  "disabledBecause": "ControlHome switched this automation off.",
+  "setLocation": "Set your home's location",
+  "lockedCondition": "This group of conditions can't be edited here. It stays as it is, or you can remove it.",
+  "needTrigger": "Add at least one trigger.",
+  "needAction": "Add at least one action.",
+  "sections": {
+    "triggers": "When",
+    "triggersHelp": "Any of these starts it.",
+    "conditions": "Only if",
+    "conditionsHelp": "Optional. Checked at the moment it starts.",
+    "actions": "Do this",
+    "actionsHelp": "One after the other, from top to bottom."
+  },
+  "add": {
+    "trigger": "Add trigger",
+    "condition": "Add condition",
+    "action": "Add action",
+    "command": "Add device"
+  },
+  "actions": {
+    "moveUp": "Move up: {what}",
+    "moveDown": "Move down: {what}",
+    "remove": "Remove: {what}"
+  },
+  "triggers": {
+    "sun": "Sunrise or sunset",
+    "time": "Time of day",
+    "state": "Device changes",
+    "threshold": "Value crosses a limit"
+  },
+  "conditions": {
+    "state": "Device state",
+    "threshold": "Value in a range",
+    "time": "Time of day",
+    "all": "All of these",
+    "any": "Any of these",
+    "not": "Not"
+  },
+  "steps": {
+    "command": "Control a device",
+    "scene": "Activate a scene",
+    "delay": "Wait",
+    "notify": "Show a message",
+    "done": "done",
+    "failed": "failed",
+    "interrupted": "interrupted"
+  },
+  "fields": {
+    "name": "Name",
+    "enabled": "On",
+    "time": "Time",
+    "weekdays": "Days",
+    "everyDay": "every day",
+    "unit": "Unit",
+    "sunEvent": "Event",
+    "when": "When",
+    "device": "Device",
+    "chooseDevice": "Choose a device",
+    "searchDevice": "Search devices",
+    "attribute": "Value",
+    "becomes": "Changes to",
+    "anyChange": "Any change",
+    "for": "And stays so for",
+    "forHelp": "0 starts it right away.",
+    "above": "Above",
+    "below": "Below",
+    "is": "Is",
+    "after": "From",
+    "before": "Until",
+    "negate": "Only if this is not true",
+    "match": "Conditions that must be true",
+    "command": "Action",
+    "scene": "Scene",
+    "wait": "Wait for",
+    "message": "Message",
+    "messageHelp": "It shows on every ControlHome page open at that moment. It is not sent to phones, and nobody sees it later except in the run history.",
+    "continueOnError": "Go on if this fails",
+    "mode": "If it starts again while running"
+  },
+  "match": {
+    "all": "All of them",
+    "any": "At least one"
+  },
+  "mode": {
+    "single": "Ignore the new start",
+    "restart": "Stop and start over"
+  },
+  "units": {
+    "seconds": "Seconds",
+    "minutes": "Minutes",
+    "hours": "Hours"
+  },
+  "sun": {
+    "sunset": "Sunset",
+    "sunrise": "Sunrise",
+    "at": "At that time",
+    "before": "Before",
+    "after": "After"
+  },
+  "text": {
+    "at": "At {time}",
+    "sun": {
+      "sunset": {
+        "at": "At sunset",
+        "before": "{duration} before sunset",
+        "after": "{duration} after sunset"
+      },
+      "sunrise": {
+        "at": "At sunrise",
+        "before": "{duration} before sunrise",
+        "after": "{duration} after sunrise"
+      }
+    },
+    "becomes": "{what} changes to {value}",
+    "changes": "{what} changes",
+    "is": "{what} is {value}",
+    "was": "{what} was {value}",
+    "for": "for {duration}",
+    "above": "above {value}",
+    "below": "below {value}",
+    "between": "between {from} and {to}",
+    "not": "not ({what})",
+    "join": {
+      "all": "and",
+      "any": "or"
+    },
+    "window": "from {from} to {to}",
+    "from": "from {time}",
+    "until": "until {time}",
+    "scene": "Scene: {name}",
+    "wait": "Wait {duration}",
+    "notify": "Message: {message}",
+    "startedBy": "Started by {name}",
+    "removedDevice": "Removed device",
+    "removedScene": "removed scene"
+  },
+  "status": {
+    "running": "Running",
+    "completed": "Done",
+    "partial": "Partly done",
+    "failed": "Failed",
+    "conditions_not_met": "Conditions not met",
+    "interrupted": "Interrupted",
+    "refused": "Not started"
+  },
+  "results": {
+    "met": "met",
+    "notMet": "not met",
+    "unknown": "unknown, so not met"
+  },
+  "runs": {
+    "title": "Run history",
+    "help": "Open a run to see what happened in it.",
+    "empty": "It hasn't run yet."
+  },
+  "templates": {
+    "title": "Start from an idea",
+    "sunset-lights": {
+      "name": "Lights at sunset",
+      "description": "Turn on a light when the sun sets."
+    },
+    "washer-finished": {
+      "name": "Washer finished",
+      "description": "Show a message when the washer is done.",
+      "message": "The washer is done."
+    },
+    "door-left-open": {
+      "name": "Door left open",
+      "description": "Show a message when a door stays open for 10 minutes.",
+      "message": "A door has been open for 10 minutes."
+    }
+  },
+  "safety": {
+    "allow": "Allow safety-critical actions",
+    "command": "This action needs a safety PIN.",
+    "automation": "This automation can unlock or open something by itself, with nobody confirming it. Every save asks for your safety PIN.",
+    "scene": "This scene can unlock or open something. Saving it asks for your safety PIN, and so does activating it.",
+    "prompt": "Allow {name}?",
+    "runPrompt": "Run {name}?",
+    "scenePrompt": "Activate {name}?"
+  },
+  "toast": {
+    "saved": "{name} saved.",
+    "started": "{name} started.",
+    "deleted": "{name} deleted.",
+    "activated": "{name} activated.",
+    "partly": "{name}: some devices failed."
+  },
+  "delete": {
+    "title": "Delete {name}?",
+    "description": "It stops now, and its run history goes too."
+  },
+  "leave": {
+    "title": "Leave without saving?",
+    "description": "Your changes to this automation will be lost.",
+    "stay": "Keep editing",
+    "go": "Leave"
+  },
+  "scenes": {
+    "title": "Scenes",
+    "one": "Scene",
+    "new": "New scene",
+    "create": "Create scene",
+    "edit": "Edit {name}",
+    "description": "Several devices set together, at a tap or by an automation.",
+    "commands": "What it does",
+    "count": "No actions | 1 action | {n} actions",
+    "activate": "Activate {name}",
+    "activateShort": "Activate",
+    "empty": "No scenes yet. Create one to set several devices at once.",
+    "emptyMember": "No scenes yet. An admin can create them.",
+    "none": "There are no scenes yet. Create one first.",
+    "deleteDescription": "Its devices stay as they are. A scene that an automation uses can't be deleted."
+  }
+}

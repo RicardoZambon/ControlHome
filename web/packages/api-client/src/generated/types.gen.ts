@@ -121,6 +121,338 @@ export type AuditEntryDto = {
 };
 
 /**
+ * A step of an automation (JSON discriminator `type`).
+ */
+export type AutomationAction = ({
+    type: 'command';
+} & AutomationActionCommandAction) | ({
+    type: 'scene';
+} & AutomationActionSceneAction) | ({
+    type: 'delay';
+} & AutomationActionDelayAction) | ({
+    type: 'notify';
+} & AutomationActionNotifyAction);
+
+/**
+ * Sends a command to an endpoint.
+ */
+export type AutomationActionCommandAction = {
+    type?: 'command';
+    endpointId: string;
+    capabilityId: string;
+    command: string;
+    arguments?: unknown;
+    /**
+     * Go on with the next step when this one fails (otherwise the run ends as failed).
+     */
+    continueOnError?: boolean;
+};
+
+/**
+ * Waits.
+ */
+export type AutomationActionDelayAction = {
+    type?: 'delay';
+    seconds: number;
+    /**
+     * Go on with the next step when this one fails (otherwise the run ends as failed).
+     */
+    continueOnError?: boolean;
+};
+
+/**
+ * Shows a message on every open ControlHome page and keeps it in the run's trace.
+ */
+export type AutomationActionNotifyAction = {
+    type?: 'notify';
+    message: string;
+    /**
+     * Go on with the next step when this one fails (otherwise the run ends as failed).
+     */
+    continueOnError?: boolean;
+};
+
+/**
+ * Activates a scene.
+ */
+export type AutomationActionSceneAction = {
+    type?: 'scene';
+    sceneId: string;
+    /**
+     * Go on with the next step when this one fails (otherwise the run ends as failed).
+     */
+    continueOnError?: boolean;
+};
+
+/**
+ * A condition tree (JSON discriminator `type`).
+ */
+export type AutomationCondition = ({
+    type: 'all';
+} & AutomationConditionAllCondition) | ({
+    type: 'any';
+} & AutomationConditionAnyCondition) | ({
+    type: 'not';
+} & AutomationConditionNotCondition) | ({
+    type: 'state';
+} & AutomationConditionStateCondition) | ({
+    type: 'threshold';
+} & AutomationConditionThresholdCondition) | ({
+    type: 'time';
+} & AutomationConditionTimeCondition);
+
+/**
+ * Every condition is met.
+ */
+export type AutomationConditionAllCondition = {
+    type?: 'all';
+    conditions: Array<AutomationCondition>;
+};
+
+/**
+ * At least one condition is met.
+ */
+export type AutomationConditionAnyCondition = {
+    type?: 'any';
+    conditions: Array<AutomationCondition>;
+};
+
+/**
+ * The condition is not met (an unknown value stays unknown, so it does not count).
+ */
+export type AutomationConditionNotCondition = {
+    type?: 'not';
+    condition: AutomationCondition;
+};
+
+/**
+ * An attribute has a value.
+ */
+export type AutomationConditionStateCondition = {
+    type?: 'state';
+    endpointId: string;
+    capabilityId: string;
+    attribute: string;
+    is: StateValue;
+};
+
+/**
+ * A number is above, below, or between both.
+ */
+export type AutomationConditionThresholdCondition = {
+    type?: 'threshold';
+    endpointId: string;
+    capabilityId: string;
+    attribute: string;
+    above?: null | number;
+    below?: null | number;
+};
+
+/**
+ * The time of day in the home's time zone: from After (included) to Before (not
+ * included). A window that ends earlier than it starts goes past midnight and belongs to the day it started.
+ */
+export type AutomationConditionTimeCondition = {
+    type?: 'time';
+    after?: null | string;
+    before?: null | string;
+    weekdays?: null | Array<Weekday>;
+};
+
+/**
+ * What an automation does: any of its triggers starts it, its condition may stop it, then its actions run in order.
+ */
+export type AutomationDefinition = {
+    /**
+     * At least one; any of them starts a run.
+     */
+    triggers: Array<AutomationTrigger>;
+    condition: null | AutomationCondition;
+    /**
+     * At least one, run one after the other.
+     */
+    actions: Array<AutomationAction>;
+    /**
+     * What happens when a trigger fires while a run is active.
+     */
+    mode?: RunMode;
+};
+
+/**
+ * An automation.
+ */
+export type AutomationDto = {
+    id: string;
+    name: string;
+    enabled: boolean;
+    /**
+     * Why the app switched it off (an error code), or `null`.
+     */
+    disabledReason: null | string;
+    definition: AutomationDefinition;
+    /**
+     * An Admin allowed its safety-critical commands, with their PIN.
+     */
+    allowSafetyCritical: boolean;
+    /**
+     * It holds a safety-critical command (its scenes included), so running it by hand needs a PIN.
+     */
+    safetyCritical: boolean;
+    /**
+     * What does not work right now, e.g. a device that was removed.
+     */
+    problems: Array<AutomationProblemDto>;
+    /**
+     * When its next time or sun trigger is due; `null` when off or without such a trigger.
+     */
+    nextRunAtUtc: null | string;
+    lastRun: null | AutomationRunSummaryDto;
+    /**
+     * Send it back when saving: 409 `automations.concurrency` when somebody saved in between.
+     */
+    version: number;
+    updatedAtUtc: string;
+};
+
+/**
+ * A message from an automation, shown on every open page (hub `AutomationNotified`).
+ */
+export type AutomationNotificationDto = {
+    automationId: string;
+    automationName: string;
+    /**
+     * What the automation says; `null` for a message of the app itself (Code).
+     */
+    message: null | string;
+    /**
+     * An error code, e.g. when loop protection switched the automation off.
+     */
+    code: null | string;
+    sentAtUtc: string;
+};
+
+/**
+ * Something in a scene or automation that does not work.
+ */
+export type AutomationProblemDto = {
+    /**
+     * Where, like a field error: `definition.actions[1]`.
+     */
+    path: string;
+    /**
+     * An error code.
+     */
+    code: string;
+};
+
+/**
+ * The run started; follow it with `GET /api/automations/{id}/runs`.
+ */
+export type AutomationRunAcceptedDto = {
+    runId: string;
+};
+
+/**
+ * A run with what happened in it.
+ */
+export type AutomationRunDto = {
+    id: string;
+    /**
+     * `running`, `completed`, `partial`, `failed`, `conditions_not_met`, `interrupted` or
+     * `refused`.
+     */
+    status: string;
+    code: null | string;
+    startedAtUtc: string;
+    finishedAtUtc: null | string;
+    trace: RunTrace;
+};
+
+export type AutomationRunSummaryDto = {
+    id: string;
+    /**
+     * An AutomationRunStatuses value.
+     */
+    status: string;
+    code: null | string;
+    startedAtUtc: string;
+    finishedAtUtc: null | string;
+};
+
+/**
+ * What starts an automation (JSON discriminator `type`).
+ */
+export type AutomationTrigger = ({
+    type: 'time';
+} & AutomationTriggerTimeTrigger) | ({
+    type: 'sun';
+} & AutomationTriggerSunTrigger) | ({
+    type: 'state';
+} & AutomationTriggerStateTrigger) | ({
+    type: 'threshold';
+} & AutomationTriggerThresholdTrigger);
+
+/**
+ * An attribute changes to a value. Values that become known (after a start) never count as a change.
+ */
+export type AutomationTriggerStateTrigger = {
+    type?: 'state';
+    endpointId: string;
+    capabilityId: string;
+    attribute: string;
+    from?: null | StateValue;
+    to?: null | StateValue;
+    /**
+     * The value must stay for this long first.
+     */
+    forSeconds?: number;
+};
+
+/**
+ * Sunrise or sunset at the home's location.
+ */
+export type AutomationTriggerSunTrigger = {
+    type?: 'sun';
+    event: SunEvent;
+    /**
+     * Minutes after the event (negative: before).
+     */
+    offsetMinutes?: number;
+    weekdays?: null | Array<Weekday>;
+};
+
+/**
+ * A number crosses into a range (above, below, or between both).
+ */
+export type AutomationTriggerThresholdTrigger = {
+    type?: 'threshold';
+    endpointId: string;
+    capabilityId: string;
+    attribute: string;
+    above?: null | number;
+    below?: null | number;
+    /**
+     * The number must stay in the range for this long first.
+     */
+    forSeconds?: number;
+};
+
+/**
+ * A time of day in the home's time zone.
+ */
+export type AutomationTriggerTimeTrigger = {
+    type?: 'time';
+    /**
+     * `HH:mm`.
+     */
+    at: string;
+    /**
+     * Only on these days; empty or `null` means every day.
+     */
+    weekdays?: null | Array<Weekday>;
+};
+
+/**
  * A device became reachable or not (hub `AvailabilityChanged`).
  */
 export type AvailabilityChangedDto = {
@@ -150,6 +482,13 @@ export type BackupImportResultDto = {
      * The integrations' secrets were in the backup and the passphrase opened them.
      */
     secretsRestored: boolean;
+    scenes?: number;
+    automations?: number;
+    /**
+     * Automations that may send safety-critical commands are restored without that permission and switched off: an Admin allows
+     * it again, with their PIN.
+     */
+    automationsSwitchedOff?: number;
 };
 
 /**
@@ -288,6 +627,22 @@ export type CompleteSetupRequest = {
      * named in the home's language. Skipped when the home already has floors, integrations or devices.
      */
     loadDemoHome?: null | boolean;
+};
+
+/**
+ * The outcome of a condition.
+ */
+export type ConditionTrace = {
+    type: string;
+    /**
+     * `true` met, `false` not met, `null` unknown (counts as not met).
+     */
+    result: null | boolean;
+    endpointId?: null | string;
+    capabilityId?: null | string;
+    attribute?: null | string;
+    actual?: null | StateValue;
+    children?: null | Array<ConditionTrace>;
 };
 
 /**
@@ -1206,6 +1561,24 @@ export type RoomListItemDto = {
 };
 
 /**
+ * What happens when a trigger fires while a run of the same automation is active.
+ */
+export type RunMode = 'single' | 'restart';
+
+/**
+ * What happened in a run. It names devices itself, so it stays readable after the automation is edited.
+ */
+export type RunTrace = {
+    trigger: TriggerTrace;
+    condition: null | ConditionTrace;
+    steps: Array<StepTrace>;
+    /**
+     * 0: started by a person, the clock or a device; n: caused by n runs in a row.
+     */
+    depth?: number;
+};
+
+/**
  * The signed-in user's safety PIN state (`GET /api/auth/me/pin`).
  */
 export type SafetyPinStatusDto = {
@@ -1219,6 +1592,20 @@ export type SafetyPinStatusDto = {
     lockedForSeconds: null | number;
 };
 
+export type SaveAutomationRequest = {
+    name: string;
+    enabled: boolean;
+    definition: AutomationDefinition;
+    /**
+     * Needs the Admin's step-up (PIN) when the automation holds a safety-critical command.
+     */
+    allowSafetyCritical: boolean;
+    /**
+     * The version the change is based on (not used when creating).
+     */
+    version: null | number;
+};
+
 /**
  * Replaces the floor's rooms atomically (Admin): listed rooms with an `id` are updated, rooms without one are
  * created, rooms not listed are deleted; the list order becomes the display order.
@@ -1229,6 +1616,75 @@ export type SaveFloorLayoutRequest = {
      * From the FloorDto being edited.
      */
     rowVersion: string;
+};
+
+export type SaveSceneRequest = {
+    name: string;
+    commands: Array<SceneCommand>;
+    /**
+     * Needs the Admin's step-up (PIN) when the scene holds a safety-critical command.
+     */
+    allowSafetyCritical: boolean;
+    /**
+     * The version the change is based on (not used when creating).
+     */
+    version: null | number;
+};
+
+/**
+ * What became of a scene's commands, in the scene's order.
+ */
+export type SceneActivationDto = {
+    results: Array<SceneCommandResultDto>;
+};
+
+/**
+ * One command of a scene.
+ */
+export type SceneCommand = {
+    endpointId: string;
+    capabilityId: string;
+    command: string;
+    arguments?: unknown;
+};
+
+export type SceneCommandResultDto = {
+    /**
+     * The command's position in the scene.
+     */
+    index: number;
+    endpointId: string;
+    succeeded: boolean;
+    /**
+     * Why it failed (an error code).
+     */
+    code: null | string;
+};
+
+/**
+ * A scene: commands sent together.
+ */
+export type SceneDto = {
+    id: string;
+    name: string;
+    commands: Array<SceneCommand>;
+    /**
+     * An Admin allowed its safety-critical commands, with their PIN.
+     */
+    allowSafetyCritical: boolean;
+    /**
+     * It holds a safety-critical command, so whoever activates it needs their PIN.
+     */
+    safetyCritical: boolean;
+    /**
+     * What does not work right now, e.g. a device that was removed.
+     */
+    problems: Array<AutomationProblemDto>;
+    /**
+     * Send it back when saving: 409 `automations.concurrency` when somebody saved in between.
+     */
+    version: number;
+    updatedAtUtc: string;
 };
 
 /**
@@ -1264,6 +1720,10 @@ export type ScheduledBackupsDto = {
      * The backups kept, newest first.
      */
     files: Array<ScheduledBackupDto>;
+};
+
+export type SetAutomationEnabledRequest = {
+    enabled: boolean;
 };
 
 /**
@@ -1377,6 +1837,33 @@ export type StateValue = {
 export type StateValueKind = 'null' | 'bool' | 'number' | 'string' | 'json';
 
 /**
+ * The outcome of one step.
+ */
+export type StepTrace = {
+    index: number;
+    /**
+     * The action's type.
+     */
+    type: string;
+    /**
+     * A StepStatuses value.
+     */
+    status: string;
+    startedAtUtc: string;
+    finishedAtUtc?: null | string;
+    /**
+     * Why it failed (an error code).
+     */
+    code?: null | string;
+    endpointId?: null | string;
+    capabilityId?: null | string;
+    command?: null | string;
+    sceneId?: null | string;
+    seconds?: null | number;
+    message?: null | string;
+};
+
+/**
  * Proves the PIN before a safety-critical command (`POST /api/auth/step-up`).
  */
 export type StepUpRequest = {
@@ -1402,6 +1889,8 @@ export type StoredFileDto = {
 
 export type Stream = Blob | File;
 
+export type SunEvent = 'sunrise' | 'sunset';
+
 /**
  * The runtime's health (`GET /api/system/status`, hub `SystemStatusChanged`).
  */
@@ -1419,6 +1908,28 @@ export type SystemStatusDto = {
      * The application version.
      */
     version: string;
+};
+
+/**
+ * What started the run.
+ */
+export type TriggerTrace = {
+    /**
+     * A trigger type, or `manual`.
+     */
+    type: string;
+    /**
+     * The trigger's position in the definition (`null` for manual).
+     */
+    index?: null | number;
+    endpointId?: null | string;
+    capabilityId?: null | string;
+    attribute?: null | string;
+    value?: null | StateValue;
+    /**
+     * The user name, for a manual run.
+     */
+    by?: null | string;
 };
 
 /**
@@ -1650,6 +2161,11 @@ export type ValueSchemaStringSchema = {
      */
     maxLength?: null | number;
 };
+
+/**
+ * A day of the week (the numbers match DayOfWeek).
+ */
+export type Weekday = 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday';
 
 export type GetSetupStatusData = {
     body?: never;
@@ -4033,3 +4549,581 @@ export type ExchangeCameraWebRtcResponses = {
 };
 
 export type ExchangeCameraWebRtcResponse = ExchangeCameraWebRtcResponses[keyof ExchangeCameraWebRtcResponses];
+
+export type ListScenesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/scenes';
+};
+
+export type ListScenesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type ListScenesError = ListScenesErrors[keyof ListScenesErrors];
+
+export type ListScenesResponses = {
+    /**
+     * OK
+     */
+    200: Array<SceneDto>;
+};
+
+export type ListScenesResponse = ListScenesResponses[keyof ListScenesResponses];
+
+export type CreateSceneData = {
+    body: SaveSceneRequest;
+    path?: never;
+    query?: never;
+    url: '/api/scenes';
+};
+
+export type CreateSceneErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CreateSceneError = CreateSceneErrors[keyof CreateSceneErrors];
+
+export type CreateSceneResponses = {
+    /**
+     * Created
+     */
+    201: SceneDto;
+};
+
+export type CreateSceneResponse = CreateSceneResponses[keyof CreateSceneResponses];
+
+export type DeleteSceneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/scenes/{id}';
+};
+
+export type DeleteSceneErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type DeleteSceneError = DeleteSceneErrors[keyof DeleteSceneErrors];
+
+export type DeleteSceneResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteSceneResponse = DeleteSceneResponses[keyof DeleteSceneResponses];
+
+export type GetSceneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/scenes/{id}';
+};
+
+export type GetSceneErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetSceneError = GetSceneErrors[keyof GetSceneErrors];
+
+export type GetSceneResponses = {
+    /**
+     * OK
+     */
+    200: SceneDto;
+};
+
+export type GetSceneResponse = GetSceneResponses[keyof GetSceneResponses];
+
+export type UpdateSceneData = {
+    body: SaveSceneRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/scenes/{id}';
+};
+
+export type UpdateSceneErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type UpdateSceneError = UpdateSceneErrors[keyof UpdateSceneErrors];
+
+export type UpdateSceneResponses = {
+    /**
+     * OK
+     */
+    200: SceneDto;
+};
+
+export type UpdateSceneResponse = UpdateSceneResponses[keyof UpdateSceneResponses];
+
+export type ActivateSceneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/scenes/{id}/activate';
+};
+
+export type ActivateSceneErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type ActivateSceneError = ActivateSceneErrors[keyof ActivateSceneErrors];
+
+export type ActivateSceneResponses = {
+    /**
+     * OK
+     */
+    200: SceneActivationDto;
+};
+
+export type ActivateSceneResponse = ActivateSceneResponses[keyof ActivateSceneResponses];
+
+export type ListAutomationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/automations';
+};
+
+export type ListAutomationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type ListAutomationsError = ListAutomationsErrors[keyof ListAutomationsErrors];
+
+export type ListAutomationsResponses = {
+    /**
+     * OK
+     */
+    200: Array<AutomationDto>;
+};
+
+export type ListAutomationsResponse = ListAutomationsResponses[keyof ListAutomationsResponses];
+
+export type CreateAutomationData = {
+    body: SaveAutomationRequest;
+    path?: never;
+    query?: never;
+    url: '/api/automations';
+};
+
+export type CreateAutomationErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CreateAutomationError = CreateAutomationErrors[keyof CreateAutomationErrors];
+
+export type CreateAutomationResponses = {
+    /**
+     * Created
+     */
+    201: AutomationDto;
+};
+
+export type CreateAutomationResponse = CreateAutomationResponses[keyof CreateAutomationResponses];
+
+export type DeleteAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/automations/{id}';
+};
+
+export type DeleteAutomationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type DeleteAutomationError = DeleteAutomationErrors[keyof DeleteAutomationErrors];
+
+export type DeleteAutomationResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteAutomationResponse = DeleteAutomationResponses[keyof DeleteAutomationResponses];
+
+export type GetAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/automations/{id}';
+};
+
+export type GetAutomationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetAutomationError = GetAutomationErrors[keyof GetAutomationErrors];
+
+export type GetAutomationResponses = {
+    /**
+     * OK
+     */
+    200: AutomationDto;
+};
+
+export type GetAutomationResponse = GetAutomationResponses[keyof GetAutomationResponses];
+
+export type UpdateAutomationData = {
+    body: SaveAutomationRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/automations/{id}';
+};
+
+export type UpdateAutomationErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type UpdateAutomationError = UpdateAutomationErrors[keyof UpdateAutomationErrors];
+
+export type UpdateAutomationResponses = {
+    /**
+     * OK
+     */
+    200: AutomationDto;
+};
+
+export type UpdateAutomationResponse = UpdateAutomationResponses[keyof UpdateAutomationResponses];
+
+export type SetAutomationEnabledData = {
+    body: SetAutomationEnabledRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/automations/{id}/enabled';
+};
+
+export type SetAutomationEnabledErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type SetAutomationEnabledError = SetAutomationEnabledErrors[keyof SetAutomationEnabledErrors];
+
+export type SetAutomationEnabledResponses = {
+    /**
+     * OK
+     */
+    200: AutomationDto;
+};
+
+export type SetAutomationEnabledResponse = SetAutomationEnabledResponses[keyof SetAutomationEnabledResponses];
+
+export type RunAutomationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/automations/{id}/run';
+};
+
+export type RunAutomationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type RunAutomationError = RunAutomationErrors[keyof RunAutomationErrors];
+
+export type RunAutomationResponses = {
+    /**
+     * Accepted
+     */
+    202: AutomationRunAcceptedDto;
+};
+
+export type RunAutomationResponse = RunAutomationResponses[keyof RunAutomationResponses];
+
+export type ListAutomationRunsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/automations/{id}/runs';
+};
+
+export type ListAutomationRunsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ListAutomationRunsError = ListAutomationRunsErrors[keyof ListAutomationRunsErrors];
+
+export type ListAutomationRunsResponses = {
+    /**
+     * OK
+     */
+    200: Array<AutomationRunDto>;
+};
+
+export type ListAutomationRunsResponse = ListAutomationRunsResponses[keyof ListAutomationRunsResponses];

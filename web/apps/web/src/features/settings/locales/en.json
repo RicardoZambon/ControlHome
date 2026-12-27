@@ -49,13 +49,16 @@
         "integrations": "Integrations",
         "devices": "Devices",
         "placements": "On the plans",
-        "users": "New accounts"
+        "users": "New accounts",
+        "scenes": "Scenes",
+        "automations": "Automations"
       },
       "secretsBack": "The integrations' credentials came back too; they're starting now.",
       "secretsMissing": "The backup had no credentials: sign each integration in again from its page.",
       "usersNote": "No accounts were added | The restored account has no password yet: set one in Users. | The {n} restored accounts have no password yet: set one for each in Users.",
       "openHome": "Open the home",
-      "hasCredentials": "It includes credentials"
+      "hasCredentials": "It includes credentials",
+      "automationsNote": "No automations were switched off | One automation can unlock or open something. It is off until an admin allows it again. | {n} automations can unlock or open something. They are off until an admin allows them again."
     },
     "daily": {
       "title": "Automatic backups",

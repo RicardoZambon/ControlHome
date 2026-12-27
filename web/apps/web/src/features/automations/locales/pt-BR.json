@@ -1,0 +1,232 @@
+{
+  "title": "Automações",
+  "nav": "Automações",
+  "one": "Automação",
+  "new": "Nova automação",
+  "eyebrow": "Sua casa",
+  "description": "O que sua casa faz sozinha, e cenas que ajustam vários dispositivos de uma vez.",
+  "newDescription": "Escolha o que a inicia, o que precisa ser verdade e o que ela faz.",
+  "empty": "Ainda não há automações. Crie uma para acender as luzes ao pôr do sol, por exemplo.",
+  "emptyMember": "Ainda não há automações. Um administrador pode criá-las.",
+  "create": "Criar automação",
+  "run": "Executar agora",
+  "off": "Desligada",
+  "nextRun": "Próxima: {time}",
+  "waiting": "Esperando um gatilho",
+  "unsaved": "Há alterações não salvas.",
+  "enable": "Ligar ou desligar {name}",
+  "disabledBecause": "O ControlHome desligou esta automação.",
+  "setLocation": "Definir a localização da casa",
+  "lockedCondition": "Este grupo de condições não pode ser editado aqui. Ele fica como está, ou você pode removê-lo.",
+  "needTrigger": "Adicione pelo menos um gatilho.",
+  "needAction": "Adicione pelo menos uma ação.",
+  "sections": {
+    "triggers": "Quando",
+    "triggersHelp": "Qualquer um destes a inicia.",
+    "conditions": "Somente se",
+    "conditionsHelp": "Opcional. Verificado no momento em que ela inicia.",
+    "actions": "Fazer isto",
+    "actionsHelp": "Uma ação depois da outra, de cima para baixo."
+  },
+  "add": {
+    "trigger": "Adicionar gatilho",
+    "condition": "Adicionar condição",
+    "action": "Adicionar ação",
+    "command": "Adicionar dispositivo"
+  },
+  "actions": {
+    "moveUp": "Mover para cima: {what}",
+    "moveDown": "Mover para baixo: {what}",
+    "remove": "Remover: {what}"
+  },
+  "triggers": {
+    "sun": "Nascer ou pôr do sol",
+    "time": "Horário",
+    "state": "Dispositivo muda",
+    "threshold": "Valor passa de um limite"
+  },
+  "conditions": {
+    "state": "Estado de um dispositivo",
+    "threshold": "Valor em uma faixa",
+    "time": "Horário",
+    "all": "Todas estas",
+    "any": "Qualquer uma destas",
+    "not": "Não"
+  },
+  "steps": {
+    "command": "Controlar um dispositivo",
+    "scene": "Ativar uma cena",
+    "delay": "Esperar",
+    "notify": "Mostrar uma mensagem",
+    "done": "feito",
+    "failed": "falhou",
+    "interrupted": "interrompido"
+  },
+  "fields": {
+    "name": "Nome",
+    "enabled": "Ligada",
+    "time": "Horário",
+    "weekdays": "Dias",
+    "everyDay": "todos os dias",
+    "unit": "Unidade",
+    "sunEvent": "Evento",
+    "when": "Quando",
+    "device": "Dispositivo",
+    "chooseDevice": "Escolha um dispositivo",
+    "searchDevice": "Buscar dispositivos",
+    "attribute": "Valor",
+    "becomes": "Muda para",
+    "anyChange": "Qualquer mudança",
+    "for": "E fica assim por",
+    "forHelp": "0 inicia na hora.",
+    "above": "Acima de",
+    "below": "Abaixo de",
+    "is": "É",
+    "after": "A partir de",
+    "before": "Até",
+    "negate": "Somente se isto não for verdade",
+    "match": "Condições que precisam ser verdade",
+    "command": "Ação",
+    "scene": "Cena",
+    "wait": "Esperar por",
+    "message": "Mensagem",
+    "messageHelp": "Aparece em todas as páginas do ControlHome abertas naquele momento. Não é enviada ao celular e depois só pode ser vista no histórico de execuções.",
+    "continueOnError": "Continuar se isto falhar",
+    "mode": "Se iniciar de novo durante a execução"
+  },
+  "match": {
+    "all": "Todas",
+    "any": "Pelo menos uma"
+  },
+  "mode": {
+    "single": "Ignorar o novo início",
+    "restart": "Parar e começar de novo"
+  },
+  "units": {
+    "seconds": "Segundos",
+    "minutes": "Minutos",
+    "hours": "Horas"
+  },
+  "sun": {
+    "sunset": "Pôr do sol",
+    "sunrise": "Nascer do sol",
+    "at": "Na hora",
+    "before": "Antes",
+    "after": "Depois"
+  },
+  "text": {
+    "at": "Às {time}",
+    "sun": {
+      "sunset": {
+        "at": "Ao pôr do sol",
+        "before": "{duration} antes do pôr do sol",
+        "after": "{duration} depois do pôr do sol"
+      },
+      "sunrise": {
+        "at": "Ao nascer do sol",
+        "before": "{duration} antes do nascer do sol",
+        "after": "{duration} depois do nascer do sol"
+      }
+    },
+    "becomes": "{what} muda para {value}",
+    "changes": "{what} muda",
+    "is": "{what} é {value}",
+    "was": "{what} era {value}",
+    "for": "por {duration}",
+    "above": "acima de {value}",
+    "below": "abaixo de {value}",
+    "between": "entre {from} e {to}",
+    "not": "não ({what})",
+    "join": {
+      "all": "e",
+      "any": "ou"
+    },
+    "window": "das {from} às {to}",
+    "from": "a partir das {time}",
+    "until": "até {time}",
+    "scene": "Cena: {name}",
+    "wait": "Esperar {duration}",
+    "notify": "Mensagem: {message}",
+    "startedBy": "Iniciada por {name}",
+    "removedDevice": "Dispositivo removido",
+    "removedScene": "cena removida"
+  },
+  "status": {
+    "running": "Em execução",
+    "completed": "Concluída",
+    "partial": "Concluída em parte",
+    "failed": "Falhou",
+    "conditions_not_met": "Condições não atendidas",
+    "interrupted": "Interrompida",
+    "refused": "Não iniciada"
+  },
+  "results": {
+    "met": "atendida",
+    "notMet": "não atendida",
+    "unknown": "desconhecida, então não atendida"
+  },
+  "runs": {
+    "title": "Histórico de execuções",
+    "help": "Abra uma execução para ver o que aconteceu nela.",
+    "empty": "Ela ainda não foi executada."
+  },
+  "templates": {
+    "title": "Comece com uma ideia",
+    "sunset-lights": {
+      "name": "Luzes ao pôr do sol",
+      "description": "Acende uma luz quando o sol se põe."
+    },
+    "washer-finished": {
+      "name": "Lavadora terminou",
+      "description": "Mostra uma mensagem quando a lavadora termina.",
+      "message": "A lavadora terminou."
+    },
+    "door-left-open": {
+      "name": "Porta aberta",
+      "description": "Mostra uma mensagem quando uma porta fica aberta por 10 minutos.",
+      "message": "Uma porta está aberta há 10 minutos."
+    }
+  },
+  "safety": {
+    "allow": "Permitir ações críticas de segurança",
+    "command": "Esta ação exige um PIN de segurança.",
+    "automation": "Esta automação pode destrancar ou abrir algo sozinha, sem ninguém confirmar. Cada salvamento pede seu PIN de segurança.",
+    "scene": "Esta cena pode destrancar ou abrir algo. Salvá-la pede seu PIN de segurança, e ativá-la também.",
+    "prompt": "Permitir {name}?",
+    "runPrompt": "Executar {name}?",
+    "scenePrompt": "Ativar {name}?"
+  },
+  "toast": {
+    "saved": "{name} foi salva.",
+    "started": "{name} foi iniciada.",
+    "deleted": "{name} foi excluída.",
+    "activated": "{name} foi ativada.",
+    "partly": "{name}: alguns dispositivos falharam."
+  },
+  "delete": {
+    "title": "Excluir {name}?",
+    "description": "Ela para agora, e o histórico de execuções também é apagado."
+  },
+  "leave": {
+    "title": "Sair sem salvar?",
+    "description": "Suas alterações nesta automação serão perdidas.",
+    "stay": "Continuar editando",
+    "go": "Sair"
+  },
+  "scenes": {
+    "title": "Cenas",
+    "one": "Cena",
+    "new": "Nova cena",
+    "create": "Criar cena",
+    "edit": "Editar {name}",
+    "description": "Vários dispositivos ajustados juntos, com um toque ou por uma automação.",
+    "commands": "O que ela faz",
+    "count": "Nenhuma ação | 1 ação | {n} ações",
+    "activate": "Ativar {name}",
+    "activateShort": "Ativar",
+    "empty": "Ainda não há cenas. Crie uma para ajustar vários dispositivos de uma vez.",
+    "emptyMember": "Ainda não há cenas. Um administrador pode criá-las.",
+    "none": "Ainda não há cenas. Crie uma primeiro.",
+    "deleteDescription": "Os dispositivos ficam como estão. Uma cena usada por uma automação não pode ser excluída."
+  }
+}

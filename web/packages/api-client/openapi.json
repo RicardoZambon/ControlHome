@@ -5895,7 +5895,12 @@
             ],
             "type": "string"
           },
-          "conditions": { }
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationCondition"
+            }
+          }
         },
         "description": "At least one condition is met."
       },
@@ -6006,7 +6011,15 @@
               "string"
             ]
           },
-          "weekdays": { }
+          "weekdays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            }
+          }
         },
         "description": "The time of day in the home's time zone: from After (included) to Before (not\nincluded). A window that ends earlier than it starts goes past midnight and belongs to the day it started."
       },

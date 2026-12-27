@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CancelIntegrationFlowData, CancelIntegrationFlowErrors, CancelIntegrationFlowResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConfigureDatabaseData, ConfigureDatabaseErrors, ConfigureDatabaseResponses, ContinueIntegrationFlowData, ContinueIntegrationFlowErrors, ContinueIntegrationFlowResponses, CreateFloorData, CreateFloorErrors, CreateFloorResponses, CreateIntegrationData, CreateIntegrationErrors, CreateIntegrationResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteFloorData, DeleteFloorErrors, DeleteFloorResponses, DeleteIntegrationData, DeleteIntegrationErrors, DeleteIntegrationResponses, DeletePlacementData, DeletePlacementErrors, DeletePlacementResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, ExchangeCameraWebRtcData, ExchangeCameraWebRtcErrors, ExchangeCameraWebRtcResponses, ExportBackupData, ExportBackupErrors, ExportBackupResponses, ExportBackupWithSecretsData, ExportBackupWithSecretsErrors, ExportBackupWithSecretsResponses, GetAttributeHistoryData, GetAttributeHistoryErrors, GetAttributeHistoryResponses, GetCameraSnapshotData, GetCameraSnapshotErrors, GetCameraSnapshotResponses, GetDashboardData, GetDashboardErrors, GetDashboardResponses, GetDeviceData, GetDeviceErrors, GetDeviceResponses, GetFileData, GetFileErrors, GetFileResponses, GetFloorData, GetFloorErrors, GetFloorResponses, GetHomeData, GetHomeErrors, GetHomeResponses, GetMeData, GetMeErrors, GetMeResponses, GetRetentionSettingsData, GetRetentionSettingsErrors, GetRetentionSettingsResponses, GetSafetyPinData, GetSafetyPinErrors, GetSafetyPinResponses, GetScheduledBackupData, GetScheduledBackupErrors, GetScheduledBackupResponses, GetSetupStatusData, GetSetupStatusResponses, GetStateData, GetStateErrors, GetStateResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, ImportBackupData, ImportBackupErrors, ImportBackupResponses, ListAuditData, ListAuditErrors, ListAuditResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListDevicesData, ListDevicesErrors, ListDevicesResponses, ListEnergyHourlyData, ListEnergyHourlyErrors, ListEnergyHourlyResponses, ListFloorsData, ListFloorsErrors, ListFloorsResponses, ListIntegrationsData, ListIntegrationsErrors, ListIntegrationsResponses, ListPlacementsData, ListPlacementsErrors, ListPlacementsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListScheduledBackupsData, ListScheduledBackupsErrors, ListScheduledBackupsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, OpenCameraStreamData, OpenCameraStreamErrors, PlaceOnFloorData, PlaceOnFloorErrors, PlaceOnFloorResponses, ReplaceDeviceData, ReplaceDeviceErrors, ReplaceDeviceResponses, ResetPasswordWithTokenData, ResetPasswordWithTokenErrors, ResetPasswordWithTokenResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, ResetUserSafetyPinData, ResetUserSafetyPinErrors, ResetUserSafetyPinResponses, RunScheduledBackupData, RunScheduledBackupErrors, RunScheduledBackupResponses, SaveFloorLayoutData, SaveFloorLayoutErrors, SaveFloorLayoutResponses, SendCommandData, SendCommandErrors, SendCommandResponses, SetEndpointFavoriteData, SetEndpointFavoriteErrors, SetEndpointFavoriteResponses, SetSafetyPinData, SetSafetyPinErrors, SetSafetyPinResponses, StartIntegrationFlowData, StartIntegrationFlowErrors, StartIntegrationFlowResponses, StartIntegrationReauthFlowData, StartIntegrationReauthFlowErrors, StartIntegrationReauthFlowResponses, StepUpData, StepUpErrors, StepUpResponses, UpdateDeviceData, UpdateDeviceErrors, UpdateDeviceResponses, UpdateEndpointData, UpdateEndpointErrors, UpdateEndpointResponses, UpdateFloorData, UpdateFloorErrors, UpdateFloorResponses, UpdateHomeData, UpdateHomeErrors, UpdateHomeResponses, UpdateIntegrationData, UpdateIntegrationErrors, UpdateIntegrationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateRetentionSettingsData, UpdateRetentionSettingsErrors, UpdateRetentionSettingsResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UploadFileData, UploadFileErrors, UploadFileResponses } from './types.gen';
+import type { ActivateSceneData, ActivateSceneErrors, ActivateSceneResponses, CancelIntegrationFlowData, CancelIntegrationFlowErrors, CancelIntegrationFlowResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConfigureDatabaseData, ConfigureDatabaseErrors, ConfigureDatabaseResponses, ContinueIntegrationFlowData, ContinueIntegrationFlowErrors, ContinueIntegrationFlowResponses, CreateAutomationData, CreateAutomationErrors, CreateAutomationResponses, CreateFloorData, CreateFloorErrors, CreateFloorResponses, CreateIntegrationData, CreateIntegrationErrors, CreateIntegrationResponses, CreateSceneData, CreateSceneErrors, CreateSceneResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteAutomationData, DeleteAutomationErrors, DeleteAutomationResponses, DeleteFloorData, DeleteFloorErrors, DeleteFloorResponses, DeleteIntegrationData, DeleteIntegrationErrors, DeleteIntegrationResponses, DeletePlacementData, DeletePlacementErrors, DeletePlacementResponses, DeleteSceneData, DeleteSceneErrors, DeleteSceneResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, ExchangeCameraWebRtcData, ExchangeCameraWebRtcErrors, ExchangeCameraWebRtcResponses, ExportBackupData, ExportBackupErrors, ExportBackupResponses, ExportBackupWithSecretsData, ExportBackupWithSecretsErrors, ExportBackupWithSecretsResponses, GetAttributeHistoryData, GetAttributeHistoryErrors, GetAttributeHistoryResponses, GetAutomationData, GetAutomationErrors, GetAutomationResponses, GetCameraSnapshotData, GetCameraSnapshotErrors, GetCameraSnapshotResponses, GetDashboardData, GetDashboardErrors, GetDashboardResponses, GetDeviceData, GetDeviceErrors, GetDeviceResponses, GetFileData, GetFileErrors, GetFileResponses, GetFloorData, GetFloorErrors, GetFloorResponses, GetHomeData, GetHomeErrors, GetHomeResponses, GetMeData, GetMeErrors, GetMeResponses, GetRetentionSettingsData, GetRetentionSettingsErrors, GetRetentionSettingsResponses, GetSafetyPinData, GetSafetyPinErrors, GetSafetyPinResponses, GetSceneData, GetSceneErrors, GetSceneResponses, GetScheduledBackupData, GetScheduledBackupErrors, GetScheduledBackupResponses, GetSetupStatusData, GetSetupStatusResponses, GetStateData, GetStateErrors, GetStateResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, ImportBackupData, ImportBackupErrors, ImportBackupResponses, ListAuditData, ListAuditErrors, ListAuditResponses, ListAutomationRunsData, ListAutomationRunsErrors, ListAutomationRunsResponses, ListAutomationsData, ListAutomationsErrors, ListAutomationsResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListDevicesData, ListDevicesErrors, ListDevicesResponses, ListEnergyHourlyData, ListEnergyHourlyErrors, ListEnergyHourlyResponses, ListFloorsData, ListFloorsErrors, ListFloorsResponses, ListIntegrationsData, ListIntegrationsErrors, ListIntegrationsResponses, ListPlacementsData, ListPlacementsErrors, ListPlacementsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListScenesData, ListScenesErrors, ListScenesResponses, ListScheduledBackupsData, ListScheduledBackupsErrors, ListScheduledBackupsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, OpenCameraStreamData, OpenCameraStreamErrors, PlaceOnFloorData, PlaceOnFloorErrors, PlaceOnFloorResponses, ReplaceDeviceData, ReplaceDeviceErrors, ReplaceDeviceResponses, ResetPasswordWithTokenData, ResetPasswordWithTokenErrors, ResetPasswordWithTokenResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, ResetUserSafetyPinData, ResetUserSafetyPinErrors, ResetUserSafetyPinResponses, RunAutomationData, RunAutomationErrors, RunAutomationResponses, RunScheduledBackupData, RunScheduledBackupErrors, RunScheduledBackupResponses, SaveFloorLayoutData, SaveFloorLayoutErrors, SaveFloorLayoutResponses, SendCommandData, SendCommandErrors, SendCommandResponses, SetAutomationEnabledData, SetAutomationEnabledErrors, SetAutomationEnabledResponses, SetEndpointFavoriteData, SetEndpointFavoriteErrors, SetEndpointFavoriteResponses, SetSafetyPinData, SetSafetyPinErrors, SetSafetyPinResponses, StartIntegrationFlowData, StartIntegrationFlowErrors, StartIntegrationFlowResponses, StartIntegrationReauthFlowData, StartIntegrationReauthFlowErrors, StartIntegrationReauthFlowResponses, StepUpData, StepUpErrors, StepUpResponses, UpdateAutomationData, UpdateAutomationErrors, UpdateAutomationResponses, UpdateDeviceData, UpdateDeviceErrors, UpdateDeviceResponses, UpdateEndpointData, UpdateEndpointErrors, UpdateEndpointResponses, UpdateFloorData, UpdateFloorErrors, UpdateFloorResponses, UpdateHomeData, UpdateHomeErrors, UpdateHomeResponses, UpdateIntegrationData, UpdateIntegrationErrors, UpdateIntegrationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateRetentionSettingsData, UpdateRetentionSettingsErrors, UpdateRetentionSettingsResponses, UpdateSceneData, UpdateSceneErrors, UpdateSceneResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UploadFileData, UploadFileErrors, UploadFileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -627,3 +627,122 @@ export const exchangeCameraWebRtc = <ThrowOnError extends boolean = false>(optio
         ...options.headers
     }
 });
+
+/**
+ * All scenes, by name.
+ */
+export const listScenes = <ThrowOnError extends boolean = false>(options?: Options<ListScenesData, ThrowOnError>): RequestResult<ListScenesResponses, ListScenesErrors, ThrowOnError> => (options?.client ?? client).get<ListScenesResponses, ListScenesErrors, ThrowOnError>({ url: '/api/scenes', ...options });
+
+/**
+ * Creates a scene.
+ *
+ * 400 validation.failed with codes by path, e.g. errors['commands[0]'] = automations.reference_missing. A safety-critical command needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes.
+ */
+export const createScene = <ThrowOnError extends boolean = false>(options: Options<CreateSceneData, ThrowOnError>): RequestResult<CreateSceneResponses, CreateSceneErrors, ThrowOnError> => (options.client ?? client).post<CreateSceneResponses, CreateSceneErrors, ThrowOnError>({
+    url: '/api/scenes',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deletes a scene.
+ *
+ * 409 scenes.in_use while an automation uses it.
+ */
+export const deleteScene = <ThrowOnError extends boolean = false>(options: Options<DeleteSceneData, ThrowOnError>): RequestResult<DeleteSceneResponses, DeleteSceneErrors, ThrowOnError> => (options.client ?? client).delete<DeleteSceneResponses, DeleteSceneErrors, ThrowOnError>({ url: '/api/scenes/{id}', ...options });
+
+/**
+ * A scene.
+ */
+export const getScene = <ThrowOnError extends boolean = false>(options: Options<GetSceneData, ThrowOnError>): RequestResult<GetSceneResponses, GetSceneErrors, ThrowOnError> => (options.client ?? client).get<GetSceneResponses, GetSceneErrors, ThrowOnError>({ url: '/api/scenes/{id}', ...options });
+
+/**
+ * Replaces a scene.
+ *
+ * 400 validation.failed with codes by path, e.g. errors['commands[0]'] = automations.reference_missing. A safety-critical command needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes. 409 automations.concurrency when version is not the current one.
+ */
+export const updateScene = <ThrowOnError extends boolean = false>(options: Options<UpdateSceneData, ThrowOnError>): RequestResult<UpdateSceneResponses, UpdateSceneErrors, ThrowOnError> => (options.client ?? client).put<UpdateSceneResponses, UpdateSceneErrors, ThrowOnError>({
+    url: '/api/scenes/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Sends the scene's commands and waits for the devices.
+ *
+ * 200 also when some commands failed: see results. A scene with a safety-critical command needs the caller's step-up, one for the whole scene: 403 safety.step_up_required, 423 safety.locked.
+ */
+export const activateScene = <ThrowOnError extends boolean = false>(options: Options<ActivateSceneData, ThrowOnError>): RequestResult<ActivateSceneResponses, ActivateSceneErrors, ThrowOnError> => (options.client ?? client).post<ActivateSceneResponses, ActivateSceneErrors, ThrowOnError>({ url: '/api/scenes/{id}/activate', ...options });
+
+/**
+ * All automations, by name.
+ */
+export const listAutomations = <ThrowOnError extends boolean = false>(options?: Options<ListAutomationsData, ThrowOnError>): RequestResult<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError> => (options?.client ?? client).get<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError>({ url: '/api/automations', ...options });
+
+/**
+ * Creates an automation.
+ *
+ * 400 validation.failed with codes by path, e.g. errors['definition.actions[0]'] = automations.reference_missing. A safety-critical command (also inside a scene) needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes.
+ */
+export const createAutomation = <ThrowOnError extends boolean = false>(options: Options<CreateAutomationData, ThrowOnError>): RequestResult<CreateAutomationResponses, CreateAutomationErrors, ThrowOnError> => (options.client ?? client).post<CreateAutomationResponses, CreateAutomationErrors, ThrowOnError>({
+    url: '/api/automations',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deletes an automation with its runs; an active run is stopped.
+ */
+export const deleteAutomation = <ThrowOnError extends boolean = false>(options: Options<DeleteAutomationData, ThrowOnError>): RequestResult<DeleteAutomationResponses, DeleteAutomationErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAutomationResponses, DeleteAutomationErrors, ThrowOnError>({ url: '/api/automations/{id}', ...options });
+
+/**
+ * An automation.
+ */
+export const getAutomation = <ThrowOnError extends boolean = false>(options: Options<GetAutomationData, ThrowOnError>): RequestResult<GetAutomationResponses, GetAutomationErrors, ThrowOnError> => (options.client ?? client).get<GetAutomationResponses, GetAutomationErrors, ThrowOnError>({ url: '/api/automations/{id}', ...options });
+
+/**
+ * Replaces an automation; an active run is stopped.
+ *
+ * 400 validation.failed with codes by path, e.g. errors['definition.actions[0]'] = automations.reference_missing. A safety-critical command (also inside a scene) needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes. 409 automations.concurrency when version is not the current one.
+ */
+export const updateAutomation = <ThrowOnError extends boolean = false>(options: Options<UpdateAutomationData, ThrowOnError>): RequestResult<UpdateAutomationResponses, UpdateAutomationErrors, ThrowOnError> => (options.client ?? client).put<UpdateAutomationResponses, UpdateAutomationErrors, ThrowOnError>({
+    url: '/api/automations/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Switches an automation on or off.
+ */
+export const setAutomationEnabled = <ThrowOnError extends boolean = false>(options: Options<SetAutomationEnabledData, ThrowOnError>): RequestResult<SetAutomationEnabledResponses, SetAutomationEnabledErrors, ThrowOnError> => (options.client ?? client).put<SetAutomationEnabledResponses, SetAutomationEnabledErrors, ThrowOnError>({
+    url: '/api/automations/{id}/enabled',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Runs an automation now, without its conditions, also when it is off.
+ *
+ * 202 with the run's id. One with a safety-critical command needs the caller's step-up: 403 safety.step_up_required, 423 safety.locked. 409 automations.already_running.
+ */
+export const runAutomation = <ThrowOnError extends boolean = false>(options: Options<RunAutomationData, ThrowOnError>): RequestResult<RunAutomationResponses, RunAutomationErrors, ThrowOnError> => (options.client ?? client).post<RunAutomationResponses, RunAutomationErrors, ThrowOnError>({ url: '/api/automations/{id}/run', ...options });
+
+/**
+ * The latest runs with their traces, newest first.
+ */
+export const listAutomationRuns = <ThrowOnError extends boolean = false>(options: Options<ListAutomationRunsData, ThrowOnError>): RequestResult<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError> => (options.client ?? client).get<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError>({ url: '/api/automations/{id}/runs', ...options });

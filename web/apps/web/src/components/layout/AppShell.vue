@@ -10,6 +10,7 @@ import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
+  toast,
 } from '@controlhome/ui'
 import { Menu, PanelLeft } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -38,7 +39,7 @@ import UserMenu from './UserMenu.vue'
  * While it is mounted (someone is signed in) the live connection runs, with its "reconnecting" banner and the safety
  * PIN dialog; leaving it (sign-out, an ended session) closes the connection and forgets the devices and their state.
  */
-const { t } = useI18n()
+const { t, te } = useI18n()
 const route = useRoute()
 const homeStore = useHomeStore()
 // The same breakpoint as SidebarProvider's mobile sheet.
@@ -50,12 +51,24 @@ const trail = computed<readonly TrailItem[]>(() => pageTrail.value ?? [{ label: 
 const realtime = useRealtimeStore()
 const devices = useDevicesStore()
 
+/** Messages of automations stay until closed: they may be the only sign that something happened. */
+const stopNotifications = realtime.onAutomationNotified((notification) => {
+  const code = `errors.${notification.code}`
+  const options = {
+    description: notification.message ?? t(te(code) ? code : 'errors.unknown'),
+    duration: Infinity,
+  }
+  if (notification.code) toast.error(notification.automationName, options)
+  else toast.info(notification.automationName, options)
+})
+
 onMounted(() => {
   void homeStore.load()
   void realtime.start()
 })
 
 onBeforeUnmount(() => {
+  stopNotifications()
   void realtime.stop()
   realtime.reset()
   devices.reset()
