@@ -15,7 +15,7 @@ watch(
   () => props.modelValue,
   (value) => {
     if (value == null) text.value = ''
-    else if (Number.isFinite(value) && parseDecimal(text.value) !== value)
+    else if (Number.isFinite(value) && parseDecimal(text.value, locale.value) !== value)
       text.value = new Intl.NumberFormat(locale.value, {
         maximumFractionDigits: 6,
         useGrouping: false,
@@ -26,7 +26,7 @@ watch(
 
 function update(value: string | number): void {
   text.value = String(value)
-  emit('update:modelValue', parseDecimal(text.value))
+  emit('update:modelValue', parseDecimal(text.value, locale.value))
 }
 </script>
 

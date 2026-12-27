@@ -61,6 +61,8 @@ const doorOpen = {
   is: bool(true),
 } as const
 
+const doorOpenRef = { endpointId: 'e-contact', capabilityId: 'contact', attribute: 'open' }
+
 const valid = (change: Partial<AutomationDraft> = {}): AutomationDraft => ({
   ...emptyDraft(),
   name: 'Evening',
@@ -177,6 +179,31 @@ describe('checks before saving', () => {
       'a wait of nothing',
       valid({ actions: [item({ type: 'delay' as const, seconds: 0 })] }),
       'actions[0]',
+      'invalid_value',
+    ],
+    [
+      'a number that is none',
+      valid({
+        conditions: [
+          item({
+            negate: false,
+            condition: {
+              type: 'state' as const,
+              endpointId: 'e-ac',
+              capabilityId: 'temperature',
+              attribute: 'temperature',
+              is: { kind: 'number' as const, n: Number.NaN },
+            },
+          }),
+        ],
+      }),
+      'conditions[0]',
+      'invalid_value',
+    ],
+    [
+      'a value from another device',
+      valid({ triggers: [item({ ...newTrigger('state'), ...doorOpenRef, to: str('ajar') })] }),
+      'triggers[0]',
       'invalid_value',
     ],
     ['an empty message', valid({ actions: [item(newAction('notify'))] }), 'actions[0]', 'required'],

@@ -28,7 +28,7 @@ Nobody reviewed these before the build. Each one can be changed later.
 | Notify | The message appears on every open ControlHome page and stays in the run trace. Nothing is stored for people who were away. | The notification center is 3.2. The builder says this next to the field. |
 | Broken references | The automation stays on. Its page shows what is missing, and the step fails in the trace. | One removed lamp should not stop the other lamps. This replaces the earlier "disable it" rule. |
 | Conditions | The API accepts a tree of all / any / not. The form edits one flat list. It keeps a deeper group unchanged. | The form stays simple and never loses data. |
-| Unknown values | A condition on an unknown value is not met, also inside "not". | It is safer to do nothing. |
+| Unknown values | A condition on an unknown value is not met, also inside "not". Before a safety-critical command, a value that the device has not confirmed since the start, or of a device that cannot be reached, is unknown too. Other automations use the last known value. | It is safer to do nothing. A battery sensor may be silent for hours, and a lamp may follow its last value. |
 | Run by hand | Conditions are skipped. A disabled automation can be run too. | It is how people test the actions. |
 | Who may do what | Admins edit and switch on or off. Members run. Viewers read. | Same split as devices. |
 | PIN when saving | Every save with "allow safety-critical commands" on needs the PIN. One PIN covers one save or one run. | A later edit could point to another door. |
@@ -52,11 +52,13 @@ Nobody reviewed these before the build. Each one can be changed later.
 - **Threshold:** runs when the value crosses into the range, not on every value inside it.
 - **"For" time:** the state must hold for that time. After a restart, a state wait continues from when the state last
   changed. A threshold wait needs a new crossing, because the start of the old one is not known. A wait that would have
-  ended while the app was down is a missed trigger, so it is not replayed.
+  ended while the app was down is a missed trigger, so it is not replayed. Saving with the same triggers, for example a
+  new name, does not stop a wait.
 - **Button presses:** a press that arrives more than one minute late is ignored.
 - **Clock moved back:** when the clock goes back more than one minute, times are planned again from the new time.
 - **Modes:** `single` ignores a trigger while a run is active. `restart` stops the active run and starts again.
 - **Restart of the app:** runs that were active are marked as interrupted. They do not continue.
+- **Motion next to a light:** motion, occupancy and presence are never counted as caused by a run on the same device.
 - **Loop protection:** a run caused by another run is one level deeper. A run deeper than 5 is refused. More than 30 runs
   in one minute switch the automation off, with a message and an audit entry.
 - **Cause of a change:** a change on a device counts as caused by a run for 30 seconds after that run sent it a command.

@@ -40,10 +40,23 @@ export function passwordField(t: Translate) {
     .max(PASSWORD_MAX_LENGTH, t('validation.maxLength', { max: PASSWORD_MAX_LENGTH }))
 }
 
-/** Parses a decimal typed with a dot or a comma ("0,85"); `null` for an empty string, `NaN` for garbage. */
-export function parseDecimal(value: string | number | null | undefined): number | null {
+/** "1.500" in Portuguese or "1,500" in English: one and a half to a computer, but a thousand to whoever typed it. */
+function looksLikeThousands(text: string, locale: string): boolean {
+  const separator = new Intl.NumberFormat(locale)
+    .formatToParts(1_000_000)
+    .find((part) => part.type === 'group')?.value
+  const [whole = '', digits = '', ...rest] = separator ? text.split(separator) : []
+  return rest.length === 0 && /^[-+]?[1-9]\d{0,2}$/.test(whole) && /^\d{3}$/.test(digits)
+}
+
+/**
+ * Parses a decimal typed with a dot or a comma ("0,85"); `null` for an empty string, `NaN` for garbage. With the language
+ * of the person, a number that reads as thousands in it is `NaN` too: a wrong guess would be off by a factor of 1000.
+ */
+export function parseDecimal(value: string | number | null | undefined, locale?: string): number | null {
   if (value === null || value === undefined) return null
   if (typeof value === 'number') return value
+  if (locale && looksLikeThousands(value.trim(), locale)) return Number.NaN
   const text = value.trim().replace(',', '.')
   if (text === '') return null
   return /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : Number.NaN

@@ -360,6 +360,50 @@ describe('the builder', () => {
     expect(button('Save changes')!.disabled).toBe(true)
   })
 
+  it('takes no changes while it saves, because the answer would replace them', async () => {
+    signedIn('Admin')
+    let answer: (value: unknown) => void = () => undefined
+    api.updateAutomation.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { main } = await open('/automations/a1')
+    await main().find('input').setValue('Night lights')
+    await click('Save changes')
+    expect(main().find('form').attributes('inert')).toBeDefined()
+    answer(ok({ ...automation, name: 'Night lights', version: 5 }))
+    await flushPromises()
+    expect(main().find('form').attributes('inert')).toBeUndefined()
+  })
+
+  it.each([
+    ['en', '1,500'],
+    ['pt-BR', '1.500'],
+  ] as const)('does not read a thousand as one and a half (%s)', async (locale, typed) => {
+    signedIn('Admin', locale)
+    api.getAutomation.mockResolvedValue(
+      ok({
+        ...automation,
+        definition: {
+          ...automation.definition,
+          triggers: [
+            {
+              type: 'threshold',
+              endpointId: 'e-ac',
+              capabilityId: 'temperature',
+              attribute: 'temperature',
+              above: 30,
+            },
+          ],
+        },
+      }),
+    )
+    const { main } = await open('/automations/a1', locale)
+    const above = main().find('[data-slot="triggers"] input[inputmode="decimal"]')
+    await above.setValue(typed)
+    await main().find('form').trigger('submit')
+    await flushPromises()
+    expect(api.updateAutomation).not.toHaveBeenCalled()
+    expect(main().find('[data-slot="triggers"] [role="alert"]').exists()).toBe(true)
+  })
+
   it("shows the server's error on the entry it is about", async () => {
     signedIn('Admin')
     api.updateAutomation.mockResolvedValue(

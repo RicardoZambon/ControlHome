@@ -3,6 +3,7 @@ using ControlHome.Application.Automations;
 using ControlHome.Application.Devices;
 using ControlHome.Automation;
 using ControlHome.Domain.Automations;
+using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.Devices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,7 +61,11 @@ public sealed class CachedStateReader(DeviceRegistry registry, StateCache cache)
 {
     public StateReading? Find(AttributeRef attribute) =>
         registry.Find(attribute) is { } info && cache.TryGet(info.AttributeId, out var state)
-            ? new StateReading(state.Value, state.LastChangedAtUtc, state.Restored)
+            ? new StateReading(
+                state.Value,
+                state.LastChangedAtUtc,
+                state.Restored,
+                registry.FindDevice(info.DeviceId) is { Availability: Availability.Online })
             : null;
 }
 

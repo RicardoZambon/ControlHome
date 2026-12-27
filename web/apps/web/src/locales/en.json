@@ -771,7 +771,7 @@
       "concurrency": "Someone else changed this in the meantime. Reload the page and try again.",
       "already_running": "This automation is running already.",
       "required": "Something is missing here.",
-      "invalid_value": "This value doesn't fit here.",
+      "invalid_value": "This value doesn't fit here. Write numbers without a thousands separator.",
       "invalid_time": "Enter a time, like 07:30.",
       "too_many": "That's more than an automation can hold.",
       "reference_missing": "The device, setting or scene used here no longer exists.",

@@ -771,7 +771,7 @@
       "concurrency": "Alguém alterou isto nesse meio-tempo. Recarregue a página e tente de novo.",
       "already_running": "Esta automação já está em execução.",
       "required": "Falta algo aqui.",
-      "invalid_value": "Este valor não serve aqui.",
+      "invalid_value": "Este valor não serve aqui. Escreva números sem separador de milhar.",
       "invalid_time": "Informe um horário, como 07:30.",
       "too_many": "É mais do que uma automação comporta.",
       "reference_missing": "O dispositivo, ajuste ou cena usado aqui não existe mais.",

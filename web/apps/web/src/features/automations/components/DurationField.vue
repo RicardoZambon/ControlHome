@@ -7,7 +7,7 @@ import { parseDecimal } from '../../../lib/validation'
 /** A length of time in seconds, typed as a number of seconds, minutes or hours. */
 const props = defineProps<{ modelValue: number; label: string; help?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const id = useId()
 
 const UNITS = { seconds: 1, minutes: 60, hours: 3600 } as const
@@ -23,7 +23,7 @@ const unit = ref<Unit>(
 const text = ref(String(props.modelValue / UNITS[unit.value]))
 
 function update(): void {
-  const amount = parseDecimal(text.value) ?? 0
+  const amount = parseDecimal(text.value, locale.value) ?? 0
   // Not a number stays one, so the check before saving finds it.
   emit('update:modelValue', Math.round(amount * UNITS[unit.value]))
 }
