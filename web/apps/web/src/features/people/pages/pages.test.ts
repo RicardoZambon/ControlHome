@@ -149,7 +149,7 @@ describe('people', () => {
     api.releasePersonDevices.mockResolvedValue(ok({ ...me, endpointIds: [] }))
     api.listPeople.mockResolvedValue(ok([me, person('p2', 'Bia', true, { endpointIds: ['e-2'] })]))
     const main = await open('/people', 'Admin')
-    const buttons = () => main.findAll('button').filter((entry) => entry.text() === 'Unlink my devices')
+    const buttons = () => main.findAll('button').filter((entry) => entry.text() === 'Unlink devices')
     expect(buttons()).toHaveLength(1)
     await buttons()[0]!.trigger('click')
     await flushPromises()
