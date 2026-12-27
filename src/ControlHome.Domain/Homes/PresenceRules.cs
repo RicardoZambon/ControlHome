@@ -39,6 +39,13 @@ public sealed class PresenceWatch
     private DateTimeOffset? _awaySince;
     private bool _left;
 
+    /// <summary>The device was silent since the last look: what it says next may be old news, and the wait starts again.</summary>
+    public void Interrupt(Guid device)
+    {
+        _last.Remove(device);
+        _awaySince = null;
+    }
+
     /// <summary>The state the devices agree on now, or <c>null</c> while nobody can tell.</summary>
     /// <param name="devices">Each device: present, not present, or <c>null</c> when it is silent or offline.</param>
     public PresenceVerdict? Next(IReadOnlyDictionary<Guid, bool?> devices, DateTimeOffset now, TimeSpan awayAfter)

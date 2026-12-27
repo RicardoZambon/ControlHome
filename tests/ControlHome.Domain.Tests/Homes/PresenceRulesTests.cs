@@ -31,6 +31,17 @@ public sealed class PresenceRulesTests
     }
 
     [Fact]
+    public void A_silence_between_two_looks_counts_too()
+    {
+        var watch = new PresenceWatch();
+        Next(watch, false, _start).ShouldBeNull();
+        watch.Interrupt(_phone);
+        Next(watch, false, _start.AddMinutes(10)).ShouldBeNull("the wait starts again");
+        watch.Interrupt(_phone);
+        Next(watch, true, _start.AddMinutes(11)).ShouldBe(new PresenceVerdict(PresenceState.Home, false));
+    }
+
+    [Fact]
     public void What_the_first_report_says_is_old_news()
     {
         Next(new PresenceWatch(), true, _start).ShouldBe(new PresenceVerdict(PresenceState.Home, false));

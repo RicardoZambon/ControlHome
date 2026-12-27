@@ -68,6 +68,8 @@ public sealed class StateProcessorTests
         pipeline.Processor.ReportState(pipeline.IntegrationId, report with { ObservedAtUtc = T0.AddMinutes(1) });
         await pipeline.SettleAsync();
         Restored().ShouldBeFalse();
+        pipeline.Cache.TryGet(90, out var heard).ShouldBeTrue();
+        heard.Breaks.ShouldBe(1, "the silence is still known after the report");
         pipeline.Publisher.Deltas.ShouldBeEmpty("nobody sees them");
 
         bool Restored() => pipeline.Cache.TryGet(90, out var state) && state.Restored;

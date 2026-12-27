@@ -10,7 +10,11 @@ namespace ControlHome.Infrastructure.Devices;
 
 /// <summary>The cached current value of one attribute.</summary>
 /// <param name="Restored">Loaded from the database and not yet confirmed by the running connector.</param>
-public sealed record CachedState(StateValue Value, DateTimeOffset ObservedAtUtc, DateTimeOffset LastChangedAtUtc, bool Restored);
+public sealed record CachedState(StateValue Value, DateTimeOffset ObservedAtUtc, DateTimeOffset LastChangedAtUtc, bool Restored)
+{
+    /// <summary>How often the device was out of reach since the app started: two values with another count are not a change that was seen.</summary>
+    public int Breaks { get; init; }
+}
 
 /// <summary>What <see cref="StateCache.Apply"/> did with a report.</summary>
 public enum StateApplyOutcome
@@ -85,7 +89,7 @@ public sealed class StateCache
 
         if (isEvent)
         {
-            var fired = new CachedState(value, Max(observedAtUtc, previous.ObservedAtUtc), observedAtUtc, Restored: false);
+            var fired = new CachedState(value, Max(observedAtUtc, previous.ObservedAtUtc), observedAtUtc, Restored: false) { Breaks = previous.Breaks };
             _states[attributeId] = fired;
             return new StateApplyResult(StateApplyOutcome.Changed, previous, fired);
         }
@@ -107,7 +111,7 @@ public sealed class StateCache
             return new StateApplyResult(previous.Restored ? StateApplyOutcome.Confirmed : StateApplyOutcome.Unchanged, previous, seen);
         }
 
-        var changed = new CachedState(value, observedAtUtc, observedAtUtc, Restored: false);
+        var changed = new CachedState(value, observedAtUtc, observedAtUtc, Restored: false) { Breaks = previous.Breaks };
         _states[attributeId] = changed;
         return new StateApplyResult(StateApplyOutcome.Changed, previous, changed);
     }
@@ -120,7 +124,7 @@ public sealed class StateCache
     {
         if (_states.TryGetValue(attributeId, out var state) && !state.Restored)
         {
-            _states[attributeId] = state with { Restored = true };
+            _states[attributeId] = state with { Restored = true, Breaks = state.Breaks + 1 };
         }
     }
 

@@ -51,6 +51,9 @@ public sealed partial class HomeRuntime(
     // Seen movements that are not saved yet.
     private readonly Dictionary<Guid, (PresenceState State, DateTimeOffset SeenAt)> _owed = [];
     private bool _outdated;
+
+    // The silences of each device that were taken into account.
+    private readonly Dictionary<Guid, int> _breaks = [];
     private IReadOnlyDictionary<Guid, (Guid? UserId, string Name, int Devices)> _linked = new Dictionary<Guid, (Guid? UserId, string Name, int Devices)>();
     private volatile HomeReading _reading = HomeReading.Empty;
     private CancellationTokenSource? _stopping;
@@ -173,7 +176,7 @@ public sealed partial class HomeRuntime(
 
     public bool IsUnconfirmed(Guid personId) =>
         _people.FirstOrDefault(p => p.Id == personId) is { } person
-        && PresenceRules.Observe([.. person.Devices.Select(Read)]) == PresenceState.Unknown;
+        && PresenceRules.Observe([.. person.Devices.Select(d => Read(d, out _))]) == PresenceState.Unknown;
 
     /// <summary>A device of a person reported something.</summary>
     internal void OnReport(Guid endpointId, bool present)
@@ -200,7 +203,20 @@ public sealed partial class HomeRuntime(
             var now = clock.Time.GetUtcNow();
             foreach (var person in _people)
             {
-                var readings = person.Devices.ToDictionary(d => d, d => _cameHome.TryRemove(d, out _) ? true : Read(d));
+                var readings = new Dictionary<Guid, bool?>();
+                foreach (var device in person.Devices)
+                {
+                    var cameHome = _cameHome.TryRemove(device, out _);
+                    var says = Read(device, out var breaks);
+                    readings[device] = cameHome ? true : says;
+                    if (breaks != _breaks.GetValueOrDefault(device))
+                    {
+                        // It may have gone and come back between two looks.
+                        _breaks[device] = breaks;
+                        person.Watch.Interrupt(device);
+                    }
+                }
+
                 if (person.Watch.Next(readings, now, person.AwayAfter) is { } verdict && verdict.State != person.DeviceState)
                 {
                     var owed = _owed.Remove(person.Id, out var seen) && seen.State == verdict.State && now - seen.SeenAt < _owedFor;
@@ -329,13 +345,19 @@ public sealed partial class HomeRuntime(
     }
 
     /// <summary>What a device says now; <c>null</c> when it is not reachable or has said nothing since it was last out of reach.</summary>
-    private bool? Read(Guid endpointId) =>
-        registry.Find(new AttributeRef(endpointId, CapabilityIds.Presence, PresentAttribute)) is { } attribute
-        && registry.FindDevice(attribute.DeviceId) is { Availability: Availability.Online }
-        && cache.TryGet(attribute.AttributeId, out var state)
-        && !state.Restored
-            ? state.Value.B
-            : null;
+    /// <param name="breaks">How often it was out of reach, from the same moment as the value.</param>
+    private bool? Read(Guid endpointId, out int breaks)
+    {
+        breaks = 0;
+        if (registry.Find(new AttributeRef(endpointId, CapabilityIds.Presence, PresentAttribute)) is not { } attribute
+            || !cache.TryGet(attribute.AttributeId, out var state))
+        {
+            return null;
+        }
+
+        breaks = state.Breaks;
+        return !state.Restored && registry.FindDevice(attribute.DeviceId) is { Availability: Availability.Online } ? state.Value.B : null;
+    }
 
     private async Task LoopAsync(CancellationToken stopping)
     {
