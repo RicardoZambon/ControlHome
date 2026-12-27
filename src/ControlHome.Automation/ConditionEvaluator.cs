@@ -1,5 +1,6 @@
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
+using ControlHome.Domain.Homes;
 
 namespace ControlHome.Automation;
 
@@ -58,6 +59,24 @@ public static class ConditionEvaluator
 
             case TimeCondition time:
                 return new ConditionTrace(TimeCondition.Type, InWindow(time, LocalTime.FromUtc(now, zone)));
+            case ModeCondition mode:
+            {
+                var actual = states.Home.Mode;
+                return new ConditionTrace(ModeCondition.Type, actual == mode.Is, Mode: actual);
+            }
+
+            case PresenceCondition presence:
+            {
+                var home = states.Home;
+                var actual = home.StateOf(presence.PersonId);
+                return new ConditionTrace(
+                    PresenceCondition.Type,
+                    actual == PresenceState.Unknown ? null : actual == presence.Is,
+                    Presence: actual,
+                    PersonId: presence.PersonId,
+                    People: home.Counted(presence.PersonId));
+            }
+
             default:
                 return new ConditionTrace("unknown", null);
         }

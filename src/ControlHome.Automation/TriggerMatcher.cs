@@ -1,5 +1,6 @@
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
+using ControlHome.Domain.Homes;
 
 namespace ControlHome.Automation;
 
@@ -52,6 +53,26 @@ public static class TriggerMatcher
             ThresholdTrigger threshold => Holds(threshold, change.Value) && !Holds(threshold, change.Previous),
             _ => false,
         };
+    }
+
+    /// <summary>
+    /// The mode change or movement fires the trigger. A state that becomes known is not a movement: only home to away and back
+    /// count.
+    /// </summary>
+    public static bool Fires(AutomationTrigger trigger, HomeChange change)
+    {
+        switch (trigger, change)
+        {
+            case (ModeTrigger mode, ModeChange changed):
+                return mode.To is null || mode.To == changed.To;
+            case (PresenceTrigger presence, PresenceChange moved) when presence.PersonId is null || presence.PersonId == moved.PersonId:
+                var (from, to) = presence.Event == PresenceEvent.Arrives
+                    ? (PresenceState.Away, PresenceState.Home)
+                    : (PresenceState.Home, PresenceState.Away);
+                return moved.Before.StateOf(presence.PersonId) == from && moved.After.StateOf(presence.PersonId) == to;
+            default:
+                return false;
+        }
     }
 
     /// <summary>The value is one the trigger waits on.</summary>

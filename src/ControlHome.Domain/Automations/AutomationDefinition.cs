@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ControlHome.Domain.Capabilities;
+using ControlHome.Domain.Homes;
 
 namespace ControlHome.Domain.Automations;
 
@@ -66,6 +67,8 @@ public sealed record AttributeRef(Guid EndpointId, string CapabilityId, string A
 [JsonDerivedType(typeof(SunTrigger), SunTrigger.Type)]
 [JsonDerivedType(typeof(StateTrigger), StateTrigger.Type)]
 [JsonDerivedType(typeof(ThresholdTrigger), ThresholdTrigger.Type)]
+[JsonDerivedType(typeof(ModeTrigger), ModeTrigger.Type)]
+[JsonDerivedType(typeof(PresenceTrigger), PresenceTrigger.Type)]
 public abstract record AutomationTrigger
 {
     private protected AutomationTrigger()
@@ -122,6 +125,33 @@ public sealed record ThresholdTrigger(
     public AttributeRef Ref => new(EndpointId, CapabilityId, Attribute);
 }
 
+/// <summary>
+/// The home mode changes. Every Member may set the mode, so a run started this way never sends a safety-critical command.
+/// </summary>
+/// <param name="To">Only to this mode; <c>null</c> means any change.</param>
+public sealed record ModeTrigger(HomeMode? To = null) : AutomationTrigger
+{
+    public const string Type = "mode";
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<PresenceEvent>))]
+public enum PresenceEvent
+{
+    [JsonStringEnumMemberName("arrives")]
+    Arrives,
+    [JsonStringEnumMemberName("leaves")]
+    Leaves,
+}
+
+/// <summary>
+/// Somebody comes home or goes. Without a person it means the household: the first one who arrives, or the last one who
+/// leaves. Only people who share where they are count.
+/// </summary>
+public sealed record PresenceTrigger(PresenceEvent Event, Guid? PersonId = null) : AutomationTrigger
+{
+    public const string Type = "presence";
+}
+
 /// <summary>A condition tree (JSON discriminator <c>type</c>).</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(AllCondition), AllCondition.Type)]
@@ -130,6 +160,8 @@ public sealed record ThresholdTrigger(
 [JsonDerivedType(typeof(StateCondition), StateCondition.Type)]
 [JsonDerivedType(typeof(ThresholdCondition), ThresholdCondition.Type)]
 [JsonDerivedType(typeof(TimeCondition), TimeCondition.Type)]
+[JsonDerivedType(typeof(ModeCondition), ModeCondition.Type)]
+[JsonDerivedType(typeof(PresenceCondition), PresenceCondition.Type)]
 public abstract record AutomationCondition
 {
     private protected AutomationCondition()
@@ -187,12 +219,28 @@ public sealed record TimeCondition(string? After = null, string? Before = null, 
     public const string Type = "time";
 }
 
+/// <summary>The home is in this mode.</summary>
+public sealed record ModeCondition(HomeMode Is) : AutomationCondition
+{
+    public const string Type = "mode";
+}
+
+/// <summary>
+/// A person is at home or away. Without a person: anybody is at home, or everybody is away. Only people who share where they
+/// are count; an unknown state stays unknown.
+/// </summary>
+public sealed record PresenceCondition(PresenceState Is, Guid? PersonId = null) : AutomationCondition
+{
+    public const string Type = "presence";
+}
+
 /// <summary>A step of an automation (JSON discriminator <c>type</c>).</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(CommandAction), CommandAction.Type)]
 [JsonDerivedType(typeof(SceneAction), SceneAction.Type)]
 [JsonDerivedType(typeof(DelayAction), DelayAction.Type)]
 [JsonDerivedType(typeof(NotifyAction), NotifyAction.Type)]
+[JsonDerivedType(typeof(ModeAction), ModeAction.Type)]
 public abstract record AutomationAction
 {
     private protected AutomationAction()
@@ -221,10 +269,19 @@ public sealed record DelayAction(int Seconds) : AutomationAction
     public const string Type = "delay";
 }
 
-/// <summary>Shows a message on every open ControlHome page and keeps it in the run's trace.</summary>
+/// <summary>
+/// Puts a message into the notification center of everybody. When the run looked at people, only of those who may see where
+/// all of them are.
+/// </summary>
 public sealed record NotifyAction(string Message) : AutomationAction
 {
     public const string Type = "notify";
+}
+
+/// <summary>Sets the home mode.</summary>
+public sealed record ModeAction(HomeMode Mode) : AutomationAction
+{
+    public const string Type = "mode";
 }
 
 /// <summary>One command of a scene.</summary>

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace ControlHome.Automation.Tests;
 
-public sealed class AutomationEngineTests : IAsyncDisposable
+public sealed partial class AutomationEngineTests : IAsyncDisposable
 {
     private static readonly AttributeRef _door = new(Guid.NewGuid(), "contact", "open");
     private static readonly AttributeRef _lamp = new(Guid.NewGuid(), "onOff", "on");

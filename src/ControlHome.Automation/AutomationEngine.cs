@@ -56,6 +56,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     public const int MaxDepth = 5;
     public const int MaxStartsPerWindow = 30;
 
+    /// <summary>The home mode in the list of what runs changed, next to the endpoints.</summary>
+    private static readonly Guid _modeCause = Guid.Empty;
+
     private static readonly TimeSpan _maxSleep = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan _reloadRetry = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _unconfirmedRetry = TimeSpan.FromSeconds(30);
@@ -203,6 +206,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     /// <summary>Hands over value changes (never blocks).</summary>
     public void OnChanges(IReadOnlyList<AttributeChange> changes) => Post(new Changes(changes));
 
+    /// <summary>Hands over a new mode or a movement of a person (never blocks).</summary>
+    public void OnHomeChange(HomeChange change) => Post(new HomeChanged(change));
+
     /// <summary>
     /// Runs an automation by hand, enabled or not: its conditions are skipped. It runs exactly <paramref name="automation"/>,
     /// the version the caller checked, with that version's <see cref="AutomationSnapshot.AllowSafetyCritical"/>.
@@ -279,6 +285,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                     Apply(change);
                 }
 
+                break;
+            case HomeChanged changed:
+                Apply(changed.Change);
                 break;
             case Loaded loaded:
                 Apply(loaded);
@@ -471,6 +480,22 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         }
     }
 
+    private void Apply(HomeChange change)
+    {
+        var depth = change is ModeChange ? DepthOf(_modeCause) : 0;
+        foreach (var entry in _entries.Values.Where(e => e.Listening).ToList())
+        {
+            for (var i = 0; i < entry.Triggers.Count; i++)
+            {
+                if (TriggerMatcher.Fires(entry.Triggers[i], change))
+                {
+                    Trigger(entry, i, null, depth, change);
+                    break;
+                }
+            }
+        }
+    }
+
     /// <summary>A wait for any value is a wait for the value it started with.</summary>
     private static bool StillHolds(AutomationTrigger trigger, Wait wait, StateValue value) =>
         value.Kind != StateValueKind.Null
@@ -531,7 +556,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         }
     }
 
-    private void Trigger(Entry entry, int index, StateValue? value, int depth)
+    private void Trigger(Entry entry, int index, StateValue? value, int depth, HomeChange? change = null)
     {
         var automation = entry.Automation;
         if (entry.Active is not null && automation.Definition.Mode == RunMode.Single)
@@ -544,6 +569,21 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         var trigger = entry.Triggers[index];
         var attribute = TriggerMatcher.AttributeOf(trigger);
         var trace = new TriggerTrace(TypeOf(trigger), index, attribute?.EndpointId, attribute?.CapabilityId, attribute?.Attribute, value);
+        if (change is ModeChange mode)
+        {
+            trace = trace with { Mode = mode.To };
+        }
+        else if (change is PresenceChange moved && trigger is PresenceTrigger presence)
+        {
+            trace = trace with
+            {
+                Event = presence.Event,
+                PersonId = presence.PersonId,
+                ByHand = moved.After.IsByHand(presence.PersonId),
+                People = moved.After.Counted(presence.PersonId),
+            };
+        }
+
         var condition = automation.Definition.Condition is { } tree ? ConditionEvaluator.Evaluate(tree, _states, now, _home.Zone) : null;
         if (condition is { Result: not true })
         {
@@ -575,7 +615,11 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         }
 
         entry.Starts.Enqueue(now);
-        Launch(entry, new Run(Guid.CreateVersion7(now), entry, automation, trace, condition, depth));
+        var home = _states.Home;
+        var proven = change is not ModeChange
+            && !trace.ByHand
+            && !AutomationReferences.Flatten(automation.Definition.Condition).OfType<PresenceCondition>().Any(c => home.IsByHand(c.PersonId));
+        Launch(entry, new Run(Guid.CreateVersion7(now), entry, automation, trace, condition, depth) { Proven = proven });
     }
 
     private ManualRunResult StartManual(Manual request)
@@ -696,8 +740,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                 run.Automation.Id,
                 run.Automation.Name,
                 run.Id,
-                run.Automation.AllowSafetyCritical,
-                endpoint => Touch(endpoint, run.Depth));
+                run.Automation.AllowSafetyCritical && run.Proven,
+                endpoint => Touch(endpoint, run.Depth),
+                new RunTrace(run.Trigger, run.Condition, []) is { UsesPresence: true } used ? used.LookedAt : null);
             var actions = run.Automation.Definition.Actions;
             for (var i = 0; i < actions.Count; i++)
             {
@@ -767,6 +812,10 @@ public sealed partial class AutomationEngine : IAsyncDisposable
             case DelayAction delay:
                 await Task.Delay(TimeSpan.FromSeconds(delay.Seconds), _time, cancellationToken).ConfigureAwait(false);
                 return ActionResult.Done;
+            case ModeAction mode:
+                context.Touching(_modeCause);
+                await _actions.SetModeAsync(mode.Mode, context, cancellationToken).ConfigureAwait(false);
+                return ActionResult.Done;
             case NotifyAction notify:
                 await _actions.NotifyAsync(notify.Message, context, cancellationToken).ConfigureAwait(false);
                 return ActionResult.Done;
@@ -788,6 +837,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         SceneAction scene => new StepTrace(index, SceneAction.Type, StepStatuses.Done, now, SceneId: scene.SceneId),
         DelayAction delay => new StepTrace(index, DelayAction.Type, StepStatuses.Done, now, Seconds: delay.Seconds),
         NotifyAction notify => new StepTrace(index, NotifyAction.Type, StepStatuses.Done, now, Message: notify.Message),
+        ModeAction mode => new StepTrace(index, ModeAction.Type, StepStatuses.Done, now, Mode: mode.Mode),
         _ => new StepTrace(index, "unknown", StepStatuses.Done, now),
     };
 
@@ -796,6 +846,8 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         TimeTrigger => TimeTrigger.Type,
         SunTrigger => SunTrigger.Type,
         StateTrigger => StateTrigger.Type,
+        ModeTrigger => ModeTrigger.Type,
+        PresenceTrigger => PresenceTrigger.Type,
         _ => ThresholdTrigger.Type,
     };
 
@@ -963,6 +1015,12 @@ public sealed partial class AutomationEngine : IAsyncDisposable
 
         public int Depth { get; } = depth;
 
+        /// <summary>
+        /// Nothing that somebody can choose on a page let it start: neither the mode nor a presence set by hand. Otherwise it
+        /// sends no safety-critical command, whatever an Admin approved.
+        /// </summary>
+        public bool Proven { get; init; } = true;
+
         public DateTimeOffset StartedAtUtc { get; set; }
 
         public Task Task { get; set; } = Task.CompletedTask;
@@ -985,6 +1043,8 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     private sealed record Tick : Message;
 
     private sealed record Changes(IReadOnlyList<AttributeChange> Items) : Message;
+
+    private sealed record HomeChanged(HomeChange Change) : Message;
 
     private sealed record LoadFailed(long Number) : Message;
 
