@@ -45,7 +45,12 @@ function attributesOf(endpointId: string): { ref: Ref; label: string }[] {
 
 const endpoints = computed(() =>
   [...home.facts.value.endpoints.keys()]
-    .filter((endpointId) => attributesOf(endpointId).length > 0)
+    // What belongs to a person shows no values: automations use the person.
+    .filter(
+      (endpointId) =>
+        !home.facts.value.endpoints.get(endpointId)?.device.belongsToPerson &&
+        attributesOf(endpointId).length > 0,
+    )
     .map((endpointId) => {
       const roomId = home.facts.value.endpoints.get(endpointId)?.endpoint.effectiveRoomId
       return {

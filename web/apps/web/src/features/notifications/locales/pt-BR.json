@@ -1,0 +1,19 @@
+{
+  "title": "Notificações",
+  "eyebrow": "Para você",
+  "description": "O que sua casa avisou. Cada conta tem a própria lista, guardada por 90 dias.",
+  "bell": "Notificações | Notificações, 1 não lida | Notificações, {n} não lidas",
+  "empty": "Nada por enquanto. Mensagens de automações e mudanças que dizem respeito a você aparecem aqui.",
+  "new": "Nova",
+  "times": "{n} vezes",
+  "readAll": "Marcar como lidas",
+  "deleteRead": "Excluir as lidas",
+  "delete": "Excluir a notificação de {name}",
+  "app": {
+    "people": {
+      "added": "Um administrador incluiu você nas pessoas desta casa. Você decide, na página Pessoas, se seus dispositivos contam e quem vê onde você está.",
+      "devices_changed": "Os dispositivos que dizem se você está em casa mudaram.",
+      "removed": "Você foi removido(a) das pessoas desta casa."
+    }
+  }
+}

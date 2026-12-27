@@ -9,6 +9,7 @@ import type {
   DeviceSummaryDto,
   EndpointCapabilityDto,
   EndpointDto,
+  PersonDto,
   RunMode,
   SaveAutomationRequest,
   SceneCommand,
@@ -43,7 +44,7 @@ export const WEEKDAYS = [
 ] as const
 
 export type TriggerType = AutomationTrigger['type']
-export type ConditionType = 'state' | 'threshold' | 'time'
+export type ConditionType = 'state' | 'threshold' | 'time' | 'presence' | 'mode'
 export type ActionType = AutomationAction['type']
 
 /** An entry of a list, with a key that survives moving it. */
@@ -148,6 +149,10 @@ export function newTrigger(type: TriggerType): AutomationTrigger {
       return { type, ...NO_ATTRIBUTE, from: null, to: null, forSeconds: 0 }
     case 'threshold':
       return { type, ...NO_ATTRIBUTE, above: null, below: null, forSeconds: 0 }
+    case 'presence':
+      return { type, event: 'arrives', personId: null }
+    case 'mode':
+      return { type, to: 'night' }
   }
 }
 
@@ -159,6 +164,10 @@ export function newCondition(type: ConditionType): AutomationCondition {
       return { type, ...NO_ATTRIBUTE, above: null, below: null }
     case 'time':
       return { type, after: '22:00', before: '06:00', weekdays: null }
+    case 'presence':
+      return { type, is: 'home', personId: null }
+    case 'mode':
+      return { type, is: 'night' }
   }
 }
 
@@ -176,6 +185,8 @@ export function newAction(type: ActionType): AutomationAction {
       return { type, seconds: 300, continueOnError: false }
     case 'notify':
       return { type, message: '', continueOnError: false }
+    case 'mode':
+      return { type, mode: 'away', continueOnError: false }
   }
 }
 
@@ -186,6 +197,8 @@ export interface HomeFacts {
   endpoints: ReadonlyMap<string, { device: DeviceSummaryDto; endpoint: EndpointDto }>
   definitionOf: (capability: EndpointCapabilityDto) => CapabilityDto | undefined
   scenes: ReadonlyMap<string, SceneDto>
+  /** Who the reader may see. */
+  people: ReadonlyMap<string, PersonDto>
   /** The home's latitude and longitude are set (sunrise and sunset need them). */
   hasLocation: boolean
 }
@@ -274,7 +287,16 @@ function attributeError(
   ref: { endpointId: string; capabilityId: string; attribute: string },
 ) {
   if (!ref.endpointId || !ref.attribute) return REQUIRED
+  if (facts.endpoints.get(ref.endpointId)?.device.belongsToPerson) return 'automations.person_device'
   return findSchema(facts, ref) ? undefined : MISSING
+}
+
+/** Without a person it is about everybody who shares where they are. */
+function personError(facts: HomeFacts, personId: string | null | undefined): string | undefined {
+  if (!personId) return undefined
+  const person = facts.people.get(personId)
+  if (!person) return MISSING
+  return person.shared ? undefined : 'automations.person_not_shared'
 }
 
 function rangeError(range: { above?: number | null; below?: number | null }): string | undefined {
@@ -290,7 +312,11 @@ const secondsError = (seconds: unknown, min: number) =>
     ? undefined
     : INVALID
 
-function triggerErrors(facts: HomeFacts, trigger: AutomationTrigger): (string | undefined)[] {
+function triggerErrors(
+  facts: HomeFacts,
+  trigger: AutomationTrigger,
+  critical: boolean,
+): (string | undefined)[] {
   switch (trigger.type) {
     case 'time':
       return [isTime(trigger.at) ? undefined : 'automations.invalid_time']
@@ -305,6 +331,10 @@ function triggerErrors(facts: HomeFacts, trigger: AutomationTrigger): (string | 
       return [attributeError(facts, trigger), secondsError(trigger.forSeconds ?? 0, 0)]
     case 'threshold':
       return [attributeError(facts, trigger), rangeError(trigger), secondsError(trigger.forSeconds ?? 0, 0)]
+    case 'presence':
+      return [personError(facts, trigger.personId)]
+    case 'mode':
+      return [critical ? 'automations.mode_not_safety_critical' : undefined]
   }
 }
 
@@ -320,6 +350,8 @@ function conditionErrors(facts: HomeFacts, condition: AutomationCondition): (str
         condition.after && !isTime(condition.after) ? 'automations.invalid_time' : undefined,
         condition.before && !isTime(condition.before) ? 'automations.invalid_time' : undefined,
       ]
+    case 'presence':
+      return [personError(facts, condition.personId)]
     default:
       return []
   }
@@ -347,6 +379,8 @@ function actionErrors(facts: HomeFacts, action: AutomationAction): (string | und
         action.message.trim() ? undefined : REQUIRED,
         action.message.length > MESSAGE_MAX ? 'automations.too_many' : undefined,
       ]
+    case 'mode':
+      return []
   }
 }
 
@@ -357,11 +391,12 @@ function collect(errors: DraftErrors, path: string, codes: (string | undefined)[
 
 export function draftErrors(facts: HomeFacts, draft: AutomationDraft): DraftErrors {
   const errors: DraftErrors = {}
+  const critical = draftIsCritical(facts, draft)
   collect(errors, 'name', [draft.name.trim() ? undefined : REQUIRED])
   collect(errors, 'triggers', [draft.triggers.length > 0 ? undefined : REQUIRED])
   collect(errors, 'actions', [draft.actions.length > 0 ? undefined : REQUIRED])
   draft.triggers.forEach(({ value }, index) =>
-    collect(errors, `triggers[${index}]`, triggerErrors(facts, value)),
+    collect(errors, `triggers[${index}]`, triggerErrors(facts, value, critical)),
   )
   draft.conditions.forEach(({ value }, index) =>
     collect(errors, `conditions[${index}]`, conditionErrors(facts, value.condition)),
@@ -369,7 +404,7 @@ export function draftErrors(facts: HomeFacts, draft: AutomationDraft): DraftErro
   draft.actions.forEach(({ value }, index) =>
     collect(errors, `actions[${index}]`, actionErrors(facts, value)),
   )
-  if (draftIsCritical(facts, draft) && !draft.allowSafetyCritical)
+  if (critical && !draft.allowSafetyCritical)
     errors.allowSafetyCritical = ['automations.safety_permission_required']
   return errors
 }

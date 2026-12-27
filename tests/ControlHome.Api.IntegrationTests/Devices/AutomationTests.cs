@@ -148,15 +148,18 @@ public sealed class AutomationTests(DevicesApiFactory factory) : AutomationsTest
             null,
             [new NotifyAction("It moved")]));
 
-        for (var i = 1; i <= AutomationEngine.MaxStartsPerWindow + 10; i++)
-        {
-            await InjectAsync(admin, position, StateValue.Number(i));
-        }
-
+        // A change during a run starts nothing (mode "single"), so the number of changes needed varies.
         AutomationDto? off = null;
+        var moves = 0;
         await RecordingRealtimePublisher.WaitUntilAsync(
-            async () => !(off = (await viewer.GetFromJsonAsync<AutomationDto>($"/api/automations/{automation.Id}", Ct))!).Enabled,
-            "it is off");
+            async () =>
+            {
+                await InjectAsync(admin, position, StateValue.Number(++moves % 100));
+                return !(off = (await viewer.GetFromJsonAsync<AutomationDto>($"/api/automations/{automation.Id}", Ct))!).Enabled;
+            },
+            "it is off",
+            timeoutSeconds: 40);
+        moves.ShouldBeGreaterThan(AutomationEngine.MaxStartsPerWindow);
         off!.DisabledReason.ShouldBe("automations.too_many_runs");
         (await AuditEntriesAsync("automations.disabled")).ShouldHaveSingleItem().DetailsJson!.ShouldContain("automations.too_many_runs");
         await RecordingRealtimePublisher.WaitUntilAsync(

@@ -36,6 +36,7 @@ public static class DevicesServiceCollectionExtensions
         services.AddScoped<CameraStreamService>();
 
         services.TryAddSingleton<IAutomationRuntime>(NoAutomationRuntime.Instance);
+        services.TryAddSingleton<ControlHome.Application.People.IHomeRuntime>(ControlHome.Application.People.NoHomeRuntime.Instance);
 
         services.AddScoped<DeviceQueryService>();
         services.AddScoped<DeviceAdminService>();

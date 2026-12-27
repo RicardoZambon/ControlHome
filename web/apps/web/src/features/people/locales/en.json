@@ -1,0 +1,58 @@
+{
+  "title": "People",
+  "nav": "People",
+  "eyebrow": "Your home",
+  "description": "Who lives here, and who is at home. Each person decides who sees it.",
+  "you": "(you)",
+  "add": "Add a person",
+  "edit": "Edit {name}",
+  "remove": "Remove {name}",
+  "empty": "Nobody yet. Add the people who live here. Nothing about them is shared until they allow it.",
+  "emptyMember": "There is nobody to show. An admin can add you.",
+  "privacy": "What a person does not share is hidden from everybody, admins too. A phone linked to a person shows no values on its own page.",
+  "since": "{state} since {time}",
+  "byHand": "Set by hand",
+  "unconfirmed": "Not confirmed: the devices are silent",
+  "whereIs": "Where is {name}?",
+  "onlyThey": "Only {name} can switch these on.",
+  "state": {
+    "home": "At home",
+    "away": "Away",
+    "unknown": "Unknown",
+    "private": "Private"
+  },
+  "shared": {
+    "label": "Share with the household",
+    "help": "Admins, members and automations see whether this person is home. Off: only this person does."
+  },
+  "tracked": {
+    "label": "Use the devices",
+    "help": "The linked devices tell whether this person is home. Away counts after {minutes} min without them."
+  },
+  "toast": {
+    "saved": "{name} was saved.",
+    "removed": "{name} was removed."
+  },
+  "delete": {
+    "title": "Remove {name}?",
+    "description": "Their devices show values again on their own pages. The account stays.",
+    "confirm": "Remove"
+  },
+  "form": {
+    "description": "Tracking and sharing stay off until the person switches them on.",
+    "account": "Account",
+    "noAccount": "No account (a child, for example)",
+    "accountHelp": "With an account only the person decides what is shared. Without one, admins do. This cannot be changed later.",
+    "searchAccount": "Search accounts",
+    "nothingFound": "No account matches.",
+    "name": "Name",
+    "nameRequired": "Enter a name.",
+    "devices": "Devices",
+    "devicesHelp": "At home counts as soon as one of these is here. Away counts when all of them are gone.",
+    "noDevices": "No device here can tell whether somebody is home. The state can still be set by hand.",
+    "minutes": "Minutes until away counts",
+    "minutesHelp": "So that a short loss of the connection is not a departure. From 1 to 60.",
+    "minutesInvalid": "Enter a number of minutes from 1 to 60.",
+    "pin": "Change who can open the home: {name}"
+  }
+}

@@ -15,7 +15,13 @@ import {
 } from './builder'
 
 /** Ideas that fill the builder. A device they need is the first fitting one, or left open for the person to choose. */
-export const TEMPLATES = ['sunset-lights', 'washer-finished', 'door-left-open'] as const
+export const TEMPLATES = [
+  'sunset-lights',
+  'washer-finished',
+  'door-left-open',
+  'everybody-left',
+  'somebody-home',
+] as const
 export type TemplateId = (typeof TEMPLATES)[number]
 
 export const isTemplate = (value: unknown): value is TemplateId => TEMPLATES.includes(value as TemplateId)
@@ -91,6 +97,13 @@ export function draftFromTemplate(
         }),
       ]
       draft.actions = [item({ type: 'notify', message: text('message'), continueOnError: false })]
+      break
+    }
+    case 'everybody-left':
+    case 'somebody-home': {
+      const leaves = id === 'everybody-left'
+      draft.triggers = [item({ type: 'presence', event: leaves ? 'leaves' : 'arrives', personId: null })]
+      draft.actions = [item({ type: 'mode', mode: leaves ? 'away' : 'home', continueOnError: false })]
       break
     }
   }

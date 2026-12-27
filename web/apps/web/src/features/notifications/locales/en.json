@@ -1,0 +1,19 @@
+{
+  "title": "Notifications",
+  "eyebrow": "For you",
+  "description": "What your home told you. Each account has its own list, kept for 90 days.",
+  "bell": "Notifications | Notifications, 1 unread | Notifications, {n} unread",
+  "empty": "Nothing yet. Messages from automations and changes that concern you show up here.",
+  "new": "New",
+  "times": "{n} times",
+  "readAll": "Mark as read",
+  "deleteRead": "Delete read ones",
+  "delete": "Delete the notification from {name}",
+  "app": {
+    "people": {
+      "added": "An admin added you to the people of this home. You decide whether you are tracked and who sees it, on the People page.",
+      "devices_changed": "The devices that tell whether you are home have changed.",
+      "removed": "You were removed from the people of this home."
+    }
+  }
+}

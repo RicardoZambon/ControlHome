@@ -12,6 +12,7 @@ import type { AppLocale } from '../../../i18n'
 import { setHubConnectionFactory, useRealtimeStore } from '../../../stores/realtime'
 import { mountWithApp } from '../../../test/app'
 import { CATALOGUE, basicHome, bool } from '../../../test/devices'
+import { person } from '../../../test/people'
 
 // The automation pages mounted in the real app (router, guards, i18n that throws on a missing key), in both languages and
 // for every role, against a mocked API.
@@ -27,6 +28,8 @@ const api = vi.hoisted(() => ({
   listIntegrations: vi.fn(),
   listFloors: vi.fn(),
   listScenes: vi.fn(),
+  listPeople: vi.fn(),
+  listNotifications: vi.fn(),
   getScene: vi.fn(),
   createScene: vi.fn(),
   activateScene: vi.fn(),
@@ -243,6 +246,8 @@ beforeEach(() => {
   api.listIntegrations.mockResolvedValue(ok([]))
   api.listFloors.mockResolvedValue(ok([]))
   api.listScenes.mockResolvedValue(ok([scene]))
+  api.listPeople.mockResolvedValue(ok([person('p1', 'Ana'), person('p2', 'Bia', false)]))
+  api.listNotifications.mockResolvedValue(ok([]))
   api.getScene.mockResolvedValue(ok(scene))
   api.listAutomations.mockResolvedValue(ok([automation]))
   api.getAutomation.mockResolvedValue(ok(automation))
@@ -403,6 +408,95 @@ describe('the builder', () => {
     api.updateAutomation.mockResolvedValue(failed(409, 'automations.concurrency'))
     await click('Save changes')
     expect((api.updateAutomation.mock.calls[0]![0] as { body: SaveAutomationRequest }).body.version).toBe(4)
+  })
+})
+
+describe('people and modes', () => {
+  it('builds "everybody left" from its template', async () => {
+    signedIn('Admin')
+    api.createAutomation.mockResolvedValue(ok(automation))
+    await open('/automations/new?template=everybody-left')
+    await click('Create automation')
+    await flushPromises()
+    const { body } = api.createAutomation.mock.calls[0]![0] as { body: SaveAutomationRequest }
+    expect(body.definition).toMatchObject({
+      triggers: [{ type: 'presence', event: 'leaves', personId: null }],
+      actions: [{ type: 'mode', mode: 'away' }],
+    })
+  })
+
+  it.each(['en', 'pt-BR'] as const)('reads them as sentences, also in the runs (%s)', async (locale) => {
+    signedIn('Member', locale)
+    api.getAutomation.mockResolvedValue(
+      ok({
+        ...automation,
+        definition: {
+          triggers: [
+            { type: 'presence', event: 'arrives', personId: 'p1' },
+            { type: 'presence', event: 'leaves', personId: null },
+            { type: 'mode', to: 'night' },
+            { type: 'mode', to: null },
+          ],
+          condition: {
+            type: 'all',
+            conditions: [
+              { type: 'presence', is: 'away', personId: null },
+              { type: 'presence', is: 'home', personId: 'gone' },
+              { type: 'mode', is: 'vacation' },
+            ],
+          },
+          actions: [{ type: 'mode', mode: 'home' }],
+          mode: 'single',
+        },
+      }),
+    )
+    api.listAutomationRuns.mockResolvedValue(
+      ok([
+        {
+          ...run,
+          trace: {
+            ...run.trace,
+            trigger: {
+              type: 'presence',
+              index: 0,
+              event: 'arrives',
+              personId: 'p1',
+              byHand: true,
+              people: ['p1'],
+            },
+            condition: {
+              type: 'all',
+              result: false,
+              children: [
+                { type: 'presence', result: null, presence: 'unknown', personId: null, people: ['p1'] },
+                { type: 'mode', result: false, mode: 'home' },
+              ],
+            },
+            steps: [],
+          },
+        },
+      ]),
+    )
+    const { main } = await open('/automations/a1', locale)
+    const text = main().text()
+    for (const part of locale === 'en'
+      ? [
+          'Ana arrives',
+          'The last person leaves',
+          'Home mode changes to Night',
+          'Everybody is away',
+          'Ana arrives (set by hand)',
+          'Home mode was Home',
+        ]
+      : [
+          'Ana chega',
+          'A última pessoa sai',
+          'Modo da casa muda para Noite',
+          'Todos estão fora',
+          'Ana chega (informado à mão)',
+          'Modo da casa era Em casa',
+        ])
+      expect(text).toContain(part)
   })
 })
 

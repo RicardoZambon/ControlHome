@@ -10,6 +10,7 @@ using ControlHome.Api.IntegrationTests.Files;
 using ControlHome.Api.IntegrationTests.Floors;
 using ControlHome.Application.Auth;
 using ControlHome.Application.Automations;
+using ControlHome.Application.Devices;
 using ControlHome.Application.HomeBackup;
 using ControlHome.Application.Floors;
 using ControlHome.Application.Integrations;
@@ -18,6 +19,7 @@ using ControlHome.Application.Users;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
+using ControlHome.Domain.Homes;
 using ControlHome.Infrastructure.HomeBackup;
 using ControlHome.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -61,10 +63,10 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         plain.Content.Headers.ContentDisposition!.FileName!.Trim('"').ShouldStartWith("controlhome-backup-");
         var plainEntries = Entries(await plain.Content.ReadAsByteArrayAsync(Ct));
         plainEntries.Keys.ShouldBe(
-            ["manifest.json", "home.json", "floors.json", "files.json", $"files/{image.Id}.webp", "integrations.json", "devices.json", "endpoints.json", "placements.json", "users.json", "scenes.json", "automations.json"],
+            ["manifest.json", "home.json", "floors.json", "files.json", $"files/{image.Id}.webp", "integrations.json", "devices.json", "endpoints.json", "placements.json", "users.json", "scenes.json", "automations.json", "people.json"],
             ignoreOrder: true);
         var manifest = JsonDocument.Parse(plainEntries["manifest.json"]).RootElement;
-        (manifest.GetProperty("schemaVersion").GetInt32(), manifest.GetProperty("includesSecrets").GetBoolean()).ShouldBe((2, false));
+        (manifest.GetProperty("schemaVersion").GetInt32(), manifest.GetProperty("includesSecrets").GetBoolean()).ShouldBe((3, false));
         manifest.GetProperty("counts").GetProperty("devices").GetInt32().ShouldBe(21);
         plainEntries["users.json"].ShouldNotContain("hash", Case.Insensitive);
         plainEntries.Values.ShouldAllBe(text => !text.Contains(token, StringComparison.Ordinal));
@@ -101,6 +103,44 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         var saved = await QueryDbAsync(db => db.Integrations.AsNoTracking().SingleAsync(i => i.Id == canary.Id, Ct));
         Factory.Services.GetRequiredService<IIntegrationSecretProtector>().Read(saved.SecretsProtected).Values["token"].ShouldBe(token);
         (await AuditEntriesAsync("backup.imported")).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task People_come_back_with_their_devices_but_private()
+    {
+        var (admin, _, _) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin, config: """{"preset":"phones"}""");
+        var phone = MainEndpoint((await WaitForDevicesAsync(admin, 2))[0]).Id;
+        await QueryDbAsync(async db =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            foreach (var (name, userId) in new[] { ("Ana", (Guid?)await db.Users.Where(u => u.UserName == "member").Select(u => u.Id).SingleAsync(Ct)), ("Bia", null) })
+            {
+                var id = Guid.NewGuid();
+                db.People.Add(new Person
+                {
+                    Id = id, Name = name, UserId = userId, Tracked = true, Shared = true, State = PresenceState.Away, DeviceState = PresenceState.Away,
+                    AwayAfterMinutes = 7, CreatedAtUtc = now, Trackers = userId is null ? [] : [new PersonTracker { PersonId = id, EndpointId = phone }],
+                });
+            }
+
+            return await db.SaveChangesAsync(Ct);
+        });
+        using var export = await admin.GetAsync("/api/backup/export", Ct);
+        var archive = await export.Content.ReadAsByteArrayAsync(Ct);
+        Entries(archive)["people.json"].ShouldNotContain("away\"", Case.Insensitive);
+
+        await Factory.ResetAppAsync(Ct);
+        using var fresh = await Factory.CompleteSetupAsync(cancellationToken: Ct);
+        using (var imported = await ImportAsync(fresh, archive, null))
+        {
+            await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var people = await QueryDbAsync(db => db.People.AsNoTracking().Include(p => p.Trackers).OrderBy(p => p.Name).ToListAsync(Ct));
+        people.Select(p => (p.Name, p.UserId is not null, p.AwayAfterMinutes, p.Tracked, p.Shared, p.State, p.Trackers.Count))
+            .ShouldBe([("Ana", true, 7, false, false, PresenceState.Unknown, 1), ("Bia", false, 7, false, false, PresenceState.Unknown, 0)]);
+        (await fresh.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Count(d => d.BelongsToPerson).ShouldBe(1);
     }
 
     [Fact]
@@ -278,7 +318,7 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         using var older = await Factory.CompleteSetupAsync(cancellationToken: Ct);
         using var version1 = await ImportAsync(
             older,
-            WithoutEntries(WithJson(archive, "manifest.json", m => m["schemaVersion"] = 1), "scenes.json", "automations.json"),
+            WithoutEntries(WithJson(archive, "manifest.json", m => m["schemaVersion"] = 1), "scenes.json", "automations.json", "people.json"),
             null);
         await version1.ShouldHaveStatusAsync(HttpStatusCode.OK);
         (await older.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!.ShouldBeEmpty();

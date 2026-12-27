@@ -1,0 +1,58 @@
+{
+  "title": "Pessoas",
+  "nav": "Pessoas",
+  "eyebrow": "Sua casa",
+  "description": "Quem mora aqui e quem está em casa. Cada pessoa decide quem vê isso.",
+  "you": "(você)",
+  "add": "Adicionar pessoa",
+  "edit": "Editar {name}",
+  "remove": "Remover {name}",
+  "empty": "Ninguém por enquanto. Adicione quem mora aqui. Nada sobre a pessoa é compartilhado até ela permitir.",
+  "emptyMember": "Não há ninguém para mostrar. Um administrador pode adicionar você.",
+  "privacy": "O que uma pessoa não compartilha fica oculto para todos, inclusive administradores. Um celular ligado a uma pessoa não mostra valores na própria página.",
+  "since": "{state} desde {time}",
+  "byHand": "Informado à mão",
+  "unconfirmed": "Não confirmado: os dispositivos estão sem resposta",
+  "whereIs": "Onde está {name}?",
+  "onlyThey": "Só {name} pode ligar estas opções.",
+  "state": {
+    "home": "Em casa",
+    "away": "Fora",
+    "unknown": "Desconhecido",
+    "private": "Privado"
+  },
+  "shared": {
+    "label": "Compartilhar com a casa",
+    "help": "Administradores, membros e automações veem se esta pessoa está em casa. Desligado: só ela vê."
+  },
+  "tracked": {
+    "label": "Usar os dispositivos",
+    "help": "Os dispositivos ligados a esta pessoa dizem se ela está em casa. Fora só conta depois de {minutes} min sem eles."
+  },
+  "toast": {
+    "saved": "{name}: alterações salvas.",
+    "removed": "{name} não está mais na lista."
+  },
+  "delete": {
+    "title": "Remover {name}?",
+    "description": "Os dispositivos voltam a mostrar valores nas próprias páginas. A conta continua.",
+    "confirm": "Remover"
+  },
+  "form": {
+    "description": "O rastreamento e o compartilhamento ficam desligados até a pessoa ligar.",
+    "account": "Conta",
+    "noAccount": "Sem conta (uma criança, por exemplo)",
+    "accountHelp": "Com uma conta, só a pessoa decide o que é compartilhado. Sem conta, os administradores decidem. Não dá para mudar depois.",
+    "searchAccount": "Buscar contas",
+    "nothingFound": "Nenhuma conta encontrada.",
+    "name": "Nome",
+    "nameRequired": "Informe um nome.",
+    "devices": "Dispositivos",
+    "devicesHelp": "Em casa conta assim que um deles está aqui. Fora conta quando todos saíram.",
+    "noDevices": "Nenhum dispositivo daqui sabe dizer se alguém está em casa. O estado ainda pode ser informado à mão.",
+    "minutes": "Minutos até contar como fora",
+    "minutesHelp": "Para que uma perda rápida de conexão não pareça uma saída. De 1 a 60.",
+    "minutesInvalid": "Informe um número de minutos de 1 a 60.",
+    "pin": "Mudar quem pode abrir a casa: {name}"
+  }
+}

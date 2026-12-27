@@ -96,7 +96,7 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         foreach (var client in new[] { admin, member, viewer })
         {
             var listed = (await client.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Single(d => d.Id == phone.Id);
-            (listed.Availability, listed.LastSeenAtUtc).ShouldBe(("Unknown", null));
+            (listed.Availability, listed.LastSeenAtUtc, listed.BelongsToPerson).ShouldBe(("Unknown", null, true));
             MainEndpoint(listed).Capabilities.SelectMany(c => c.Attributes).ShouldAllBe(a => a.Value.Kind == StateValueKind.Null);
             var detail = (await client.GetFromJsonAsync<DeviceDetailDto>($"/api/devices/{phone.Id}", Ct))!;
             (detail.Availability, detail.LastSeenAtUtc).ShouldBe(("Unknown", null));

@@ -70,7 +70,8 @@ public sealed class DeviceQueryService(IControlHomeDb db, IAttributeStateReader 
                     device.IsOrphaned,
                     lastSeen,
                     Endpoints(device, values),
-                    duplicates.GetValueOrDefault(device.Id) ?? []);
+                    duplicates.GetValueOrDefault(device.Id) ?? [],
+                    hidden.Contains(device.Id));
             })
             .ToList();
     }
@@ -163,7 +164,8 @@ public sealed class DeviceQueryService(IControlHomeDb db, IAttributeStateReader 
             device.CreatedAtUtc,
             Endpoints(device, values),
             children,
-            duplicates.GetValueOrDefault(device.Id) ?? []);
+            duplicates.GetValueOrDefault(device.Id) ?? [],
+            hidden.Contains(device.Id));
     }
 
     /// <summary>Every current attribute value (<c>GET /api/state</c>), except those of people's devices.</summary>

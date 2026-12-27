@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActivateSceneData, ActivateSceneErrors, ActivateSceneResponses, CancelIntegrationFlowData, CancelIntegrationFlowErrors, CancelIntegrationFlowResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConfigureDatabaseData, ConfigureDatabaseErrors, ConfigureDatabaseResponses, ContinueIntegrationFlowData, ContinueIntegrationFlowErrors, ContinueIntegrationFlowResponses, CreateAutomationData, CreateAutomationErrors, CreateAutomationResponses, CreateFloorData, CreateFloorErrors, CreateFloorResponses, CreateIntegrationData, CreateIntegrationErrors, CreateIntegrationResponses, CreateSceneData, CreateSceneErrors, CreateSceneResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteAutomationData, DeleteAutomationErrors, DeleteAutomationResponses, DeleteFloorData, DeleteFloorErrors, DeleteFloorResponses, DeleteIntegrationData, DeleteIntegrationErrors, DeleteIntegrationResponses, DeletePlacementData, DeletePlacementErrors, DeletePlacementResponses, DeleteSceneData, DeleteSceneErrors, DeleteSceneResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, ExchangeCameraWebRtcData, ExchangeCameraWebRtcErrors, ExchangeCameraWebRtcResponses, ExportBackupData, ExportBackupErrors, ExportBackupResponses, ExportBackupWithSecretsData, ExportBackupWithSecretsErrors, ExportBackupWithSecretsResponses, GetAttributeHistoryData, GetAttributeHistoryErrors, GetAttributeHistoryResponses, GetAutomationData, GetAutomationErrors, GetAutomationResponses, GetCameraSnapshotData, GetCameraSnapshotErrors, GetCameraSnapshotResponses, GetDashboardData, GetDashboardErrors, GetDashboardResponses, GetDeviceData, GetDeviceErrors, GetDeviceResponses, GetFileData, GetFileErrors, GetFileResponses, GetFloorData, GetFloorErrors, GetFloorResponses, GetHomeData, GetHomeErrors, GetHomeResponses, GetMeData, GetMeErrors, GetMeResponses, GetRetentionSettingsData, GetRetentionSettingsErrors, GetRetentionSettingsResponses, GetSafetyPinData, GetSafetyPinErrors, GetSafetyPinResponses, GetSceneData, GetSceneErrors, GetSceneResponses, GetScheduledBackupData, GetScheduledBackupErrors, GetScheduledBackupResponses, GetSetupStatusData, GetSetupStatusResponses, GetStateData, GetStateErrors, GetStateResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, ImportBackupData, ImportBackupErrors, ImportBackupResponses, ListAuditData, ListAuditErrors, ListAuditResponses, ListAutomationRunsData, ListAutomationRunsErrors, ListAutomationRunsResponses, ListAutomationsData, ListAutomationsErrors, ListAutomationsResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListDevicesData, ListDevicesErrors, ListDevicesResponses, ListEnergyHourlyData, ListEnergyHourlyErrors, ListEnergyHourlyResponses, ListFloorsData, ListFloorsErrors, ListFloorsResponses, ListIntegrationsData, ListIntegrationsErrors, ListIntegrationsResponses, ListPlacementsData, ListPlacementsErrors, ListPlacementsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListScenesData, ListScenesErrors, ListScenesResponses, ListScheduledBackupsData, ListScheduledBackupsErrors, ListScheduledBackupsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, OpenCameraStreamData, OpenCameraStreamErrors, PlaceOnFloorData, PlaceOnFloorErrors, PlaceOnFloorResponses, ReplaceDeviceData, ReplaceDeviceErrors, ReplaceDeviceResponses, ResetPasswordWithTokenData, ResetPasswordWithTokenErrors, ResetPasswordWithTokenResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, ResetUserSafetyPinData, ResetUserSafetyPinErrors, ResetUserSafetyPinResponses, RunAutomationData, RunAutomationErrors, RunAutomationResponses, RunScheduledBackupData, RunScheduledBackupErrors, RunScheduledBackupResponses, SaveFloorLayoutData, SaveFloorLayoutErrors, SaveFloorLayoutResponses, SendCommandData, SendCommandErrors, SendCommandResponses, SetAutomationEnabledData, SetAutomationEnabledErrors, SetAutomationEnabledResponses, SetEndpointFavoriteData, SetEndpointFavoriteErrors, SetEndpointFavoriteResponses, SetSafetyPinData, SetSafetyPinErrors, SetSafetyPinResponses, StartIntegrationFlowData, StartIntegrationFlowErrors, StartIntegrationFlowResponses, StartIntegrationReauthFlowData, StartIntegrationReauthFlowErrors, StartIntegrationReauthFlowResponses, StepUpData, StepUpErrors, StepUpResponses, UpdateAutomationData, UpdateAutomationErrors, UpdateAutomationResponses, UpdateDeviceData, UpdateDeviceErrors, UpdateDeviceResponses, UpdateEndpointData, UpdateEndpointErrors, UpdateEndpointResponses, UpdateFloorData, UpdateFloorErrors, UpdateFloorResponses, UpdateHomeData, UpdateHomeErrors, UpdateHomeResponses, UpdateIntegrationData, UpdateIntegrationErrors, UpdateIntegrationResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateRetentionSettingsData, UpdateRetentionSettingsErrors, UpdateRetentionSettingsResponses, UpdateSceneData, UpdateSceneErrors, UpdateSceneResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UploadFileData, UploadFileErrors, UploadFileResponses } from './types.gen';
+import type { ActivateSceneData, ActivateSceneErrors, ActivateSceneResponses, CancelIntegrationFlowData, CancelIntegrationFlowErrors, CancelIntegrationFlowResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConfigureDatabaseData, ConfigureDatabaseErrors, ConfigureDatabaseResponses, ContinueIntegrationFlowData, ContinueIntegrationFlowErrors, ContinueIntegrationFlowResponses, CreateAutomationData, CreateAutomationErrors, CreateAutomationResponses, CreateFloorData, CreateFloorErrors, CreateFloorResponses, CreateIntegrationData, CreateIntegrationErrors, CreateIntegrationResponses, CreatePersonData, CreatePersonErrors, CreatePersonResponses, CreateSceneData, CreateSceneErrors, CreateSceneResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteAutomationData, DeleteAutomationErrors, DeleteAutomationResponses, DeleteFloorData, DeleteFloorErrors, DeleteFloorResponses, DeleteIntegrationData, DeleteIntegrationErrors, DeleteIntegrationResponses, DeleteNotificationData, DeleteNotificationErrors, DeleteNotificationResponses, DeletePersonData, DeletePersonErrors, DeletePersonResponses, DeletePlacementData, DeletePlacementErrors, DeletePlacementResponses, DeleteReadNotificationsData, DeleteReadNotificationsErrors, DeleteReadNotificationsResponses, DeleteSceneData, DeleteSceneErrors, DeleteSceneResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, ExchangeCameraWebRtcData, ExchangeCameraWebRtcErrors, ExchangeCameraWebRtcResponses, ExportBackupData, ExportBackupErrors, ExportBackupResponses, ExportBackupWithSecretsData, ExportBackupWithSecretsErrors, ExportBackupWithSecretsResponses, GetAttributeHistoryData, GetAttributeHistoryErrors, GetAttributeHistoryResponses, GetAutomationData, GetAutomationErrors, GetAutomationResponses, GetCameraSnapshotData, GetCameraSnapshotErrors, GetCameraSnapshotResponses, GetDashboardData, GetDashboardErrors, GetDashboardResponses, GetDeviceData, GetDeviceErrors, GetDeviceResponses, GetFileData, GetFileErrors, GetFileResponses, GetFloorData, GetFloorErrors, GetFloorResponses, GetHomeData, GetHomeErrors, GetHomeResponses, GetMeData, GetMeErrors, GetMeResponses, GetRetentionSettingsData, GetRetentionSettingsErrors, GetRetentionSettingsResponses, GetSafetyPinData, GetSafetyPinErrors, GetSafetyPinResponses, GetSceneData, GetSceneErrors, GetSceneResponses, GetScheduledBackupData, GetScheduledBackupErrors, GetScheduledBackupResponses, GetSetupStatusData, GetSetupStatusResponses, GetStateData, GetStateErrors, GetStateResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, ImportBackupData, ImportBackupErrors, ImportBackupResponses, ListAuditData, ListAuditErrors, ListAuditResponses, ListAutomationRunsData, ListAutomationRunsErrors, ListAutomationRunsResponses, ListAutomationsData, ListAutomationsErrors, ListAutomationsResponses, ListCapabilitiesData, ListCapabilitiesErrors, ListCapabilitiesResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListDevicesData, ListDevicesErrors, ListDevicesResponses, ListEnergyHourlyData, ListEnergyHourlyErrors, ListEnergyHourlyResponses, ListFloorsData, ListFloorsErrors, ListFloorsResponses, ListIntegrationsData, ListIntegrationsErrors, ListIntegrationsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListPeopleData, ListPeopleErrors, ListPeopleResponses, ListPlacementsData, ListPlacementsErrors, ListPlacementsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListScenesData, ListScenesErrors, ListScenesResponses, ListScheduledBackupsData, ListScheduledBackupsErrors, ListScheduledBackupsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, OpenCameraStreamData, OpenCameraStreamErrors, PlaceOnFloorData, PlaceOnFloorErrors, PlaceOnFloorResponses, ReadNotificationsData, ReadNotificationsErrors, ReadNotificationsResponses, ReplaceDeviceData, ReplaceDeviceErrors, ReplaceDeviceResponses, ResetPasswordWithTokenData, ResetPasswordWithTokenErrors, ResetPasswordWithTokenResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, ResetUserSafetyPinData, ResetUserSafetyPinErrors, ResetUserSafetyPinResponses, RunAutomationData, RunAutomationErrors, RunAutomationResponses, RunScheduledBackupData, RunScheduledBackupErrors, RunScheduledBackupResponses, SaveFloorLayoutData, SaveFloorLayoutErrors, SaveFloorLayoutResponses, SendCommandData, SendCommandErrors, SendCommandResponses, SetAutomationEnabledData, SetAutomationEnabledErrors, SetAutomationEnabledResponses, SetEndpointFavoriteData, SetEndpointFavoriteErrors, SetEndpointFavoriteResponses, SetHomeModeData, SetHomeModeErrors, SetHomeModeResponses, SetPersonSharingData, SetPersonSharingErrors, SetPersonSharingResponses, SetPersonStateData, SetPersonStateErrors, SetPersonStateResponses, SetSafetyPinData, SetSafetyPinErrors, SetSafetyPinResponses, StartIntegrationFlowData, StartIntegrationFlowErrors, StartIntegrationFlowResponses, StartIntegrationReauthFlowData, StartIntegrationReauthFlowErrors, StartIntegrationReauthFlowResponses, StepUpData, StepUpErrors, StepUpResponses, UpdateAutomationData, UpdateAutomationErrors, UpdateAutomationResponses, UpdateDeviceData, UpdateDeviceErrors, UpdateDeviceResponses, UpdateEndpointData, UpdateEndpointErrors, UpdateEndpointResponses, UpdateFloorData, UpdateFloorErrors, UpdateFloorResponses, UpdateHomeData, UpdateHomeErrors, UpdateHomeResponses, UpdateIntegrationData, UpdateIntegrationErrors, UpdateIntegrationResponses, UpdatePersonData, UpdatePersonErrors, UpdatePersonResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateRetentionSettingsData, UpdateRetentionSettingsErrors, UpdateRetentionSettingsResponses, UpdateSceneData, UpdateSceneErrors, UpdateSceneResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UploadFileData, UploadFileErrors, UploadFileResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -201,6 +201,18 @@ export const getHome = <ThrowOnError extends boolean = false>(options?: Options<
  */
 export const updateHome = <ThrowOnError extends boolean = false>(options: Options<UpdateHomeData, ThrowOnError>): RequestResult<UpdateHomeResponses, UpdateHomeErrors, ThrowOnError> => (options.client ?? client).put<UpdateHomeResponses, UpdateHomeErrors, ThrowOnError>({
     url: '/api/home',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Sets the home's mode.
+ */
+export const setHomeMode = <ThrowOnError extends boolean = false>(options: Options<SetHomeModeData, ThrowOnError>): RequestResult<SetHomeModeResponses, SetHomeModeErrors, ThrowOnError> => (options.client ?? client).put<SetHomeModeResponses, SetHomeModeErrors, ThrowOnError>({
+    url: '/api/home/mode',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -744,5 +756,102 @@ export const runAutomation = <ThrowOnError extends boolean = false>(options: Opt
 
 /**
  * The latest runs with their traces, newest first.
+ *
+ * A run that looked at people is listed only for Admins and Members, and only while all of them share where they are.
  */
 export const listAutomationRuns = <ThrowOnError extends boolean = false>(options: Options<ListAutomationRunsData, ThrowOnError>): RequestResult<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError> => (options.client ?? client).get<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError>({ url: '/api/automations/{id}/runs', ...options });
+
+/**
+ * The people the reader may see, by name.
+ *
+ * Admins get everybody (without the state of a private person), Members who shares it and themselves, Viewers themselves.
+ */
+export const listPeople = <ThrowOnError extends boolean = false>(options?: Options<ListPeopleData, ThrowOnError>): RequestResult<ListPeopleResponses, ListPeopleErrors, ThrowOnError> => (options?.client ?? client).get<ListPeopleResponses, ListPeopleErrors, ThrowOnError>({ url: '/api/people', ...options });
+
+/**
+ * Adds a person. They are not tracked and not shared.
+ *
+ * 400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked.
+ */
+export const createPerson = <ThrowOnError extends boolean = false>(options: Options<CreatePersonData, ThrowOnError>): RequestResult<CreatePersonResponses, CreatePersonErrors, ThrowOnError> => (options.client ?? client).post<CreatePersonResponses, CreatePersonErrors, ThrowOnError>({
+    url: '/api/people',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Removes a person. Their account stays.
+ */
+export const deletePerson = <ThrowOnError extends boolean = false>(options: Options<DeletePersonData, ThrowOnError>): RequestResult<DeletePersonResponses, DeletePersonErrors, ThrowOnError> => (options.client ?? client).delete<DeletePersonResponses, DeletePersonErrors, ThrowOnError>({ url: '/api/people/{id}', ...options });
+
+/**
+ * Changes a person's name, devices and waiting time.
+ *
+ * 400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked.
+ */
+export const updatePerson = <ThrowOnError extends boolean = false>(options: Options<UpdatePersonData, ThrowOnError>): RequestResult<UpdatePersonResponses, UpdatePersonErrors, ThrowOnError> => (options.client ?? client).put<UpdatePersonResponses, UpdatePersonErrors, ThrowOnError>({
+    url: '/api/people/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Whether the person's devices count, and whether the household sees where they are.
+ *
+ * The person decides. An Admin may switch both off, never on: 403 people.only_the_person.
+ */
+export const setPersonSharing = <ThrowOnError extends boolean = false>(options: Options<SetPersonSharingData, ThrowOnError>): RequestResult<SetPersonSharingResponses, SetPersonSharingErrors, ThrowOnError> => (options.client ?? client).put<SetPersonSharingResponses, SetPersonSharingErrors, ThrowOnError>({
+    url: '/api/people/{id}/sharing',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Says by hand whether the person is at home.
+ *
+ * Only the person, or an Admin for somebody without an account: 403 people.only_the_person.
+ */
+export const setPersonState = <ThrowOnError extends boolean = false>(options: Options<SetPersonStateData, ThrowOnError>): RequestResult<SetPersonStateResponses, SetPersonStateErrors, ThrowOnError> => (options.client ?? client).put<SetPersonStateResponses, SetPersonStateErrors, ThrowOnError>({
+    url: '/api/people/{id}/state',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deletes the reader's notifications that were read.
+ */
+export const deleteReadNotifications = <ThrowOnError extends boolean = false>(options?: Options<DeleteReadNotificationsData, ThrowOnError>): RequestResult<DeleteReadNotificationsResponses, DeleteReadNotificationsErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteReadNotificationsResponses, DeleteReadNotificationsErrors, ThrowOnError>({ url: '/api/notifications', ...options });
+
+/**
+ * The reader's notifications, newest first.
+ */
+export const listNotifications = <ThrowOnError extends boolean = false>(options?: Options<ListNotificationsData, ThrowOnError>): RequestResult<ListNotificationsResponses, ListNotificationsErrors, ThrowOnError> => (options?.client ?? client).get<ListNotificationsResponses, ListNotificationsErrors, ThrowOnError>({ url: '/api/notifications', ...options });
+
+/**
+ * Marks the given notifications as read.
+ */
+export const readNotifications = <ThrowOnError extends boolean = false>(options: Options<ReadNotificationsData, ThrowOnError>): RequestResult<ReadNotificationsResponses, ReadNotificationsErrors, ThrowOnError> => (options.client ?? client).post<ReadNotificationsResponses, ReadNotificationsErrors, ThrowOnError>({
+    url: '/api/notifications/read',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Deletes one notification of the reader.
+ */
+export const deleteNotification = <ThrowOnError extends boolean = false>(options: Options<DeleteNotificationData, ThrowOnError>): RequestResult<DeleteNotificationResponses, DeleteNotificationErrors, ThrowOnError> => (options.client ?? client).delete<DeleteNotificationResponses, DeleteNotificationErrors, ThrowOnError>({ url: '/api/notifications/{id}', ...options });

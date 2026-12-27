@@ -8,6 +8,7 @@ import { useAutomationContext } from '../context'
 import ChoiceField from './ChoiceField.vue'
 import CommandFields from './CommandFields.vue'
 import DurationField from './DurationField.vue'
+import ModeField from './ModeField.vue'
 
 const props = defineProps<{ modelValue: AutomationAction }>()
 const emit = defineEmits<{ 'update:modelValue': [value: AutomationAction] }>()
@@ -43,6 +44,13 @@ const scenes = computed(() => home.scenes.value.map((scene) => ({ value: scene.i
     :model-value="modelValue.seconds"
     :label="t('automations.fields.wait')"
     @update:model-value="(seconds) => set({ seconds })"
+  />
+  <ModeField
+    v-else-if="modelValue.type === 'mode'"
+    class="sm:max-w-sm"
+    :model-value="modelValue.mode"
+    :label="t('automations.fields.homeMode')"
+    @update:model-value="(mode) => mode && set({ mode })"
   />
   <div v-else class="grid gap-2">
     <Label :for="id">{{ t('automations.fields.message') }}</Label>

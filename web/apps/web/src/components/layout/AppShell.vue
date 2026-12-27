@@ -14,18 +14,21 @@ import {
 } from '@controlhome/ui'
 import { Menu, PanelLeft } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { useNotificationText } from '../../composables/useNotificationText'
 import { pageTrail, type TrailItem } from '../../composables/usePageTrail'
 import { useDevicesStore } from '../../stores/devices'
 import { useHomeStore } from '../../stores/home'
+import { useNotificationsStore } from '../../stores/notifications'
 import { useRealtimeStore } from '../../stores/realtime'
 import BrandMark from '../brand/BrandMark.vue'
 import SafetyPinDialog from '../safety/SafetyPinDialog.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTabBar from './AppTabBar.vue'
 import LanguageMenu from './LanguageMenu.vue'
+import NotificationBell from './NotificationBell.vue'
 import RealtimeBanner from './RealtimeBanner.vue'
 import ThemeMenu from './ThemeMenu.vue'
 import UserMenu from './UserMenu.vue'
@@ -39,7 +42,7 @@ import UserMenu from './UserMenu.vue'
  * While it is mounted (someone is signed in) the live connection runs, with its "reconnecting" banner and the safety
  * PIN dialog; leaving it (sign-out, an ended session) closes the connection and forgets the devices and their state.
  */
-const { t, te } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const homeStore = useHomeStore()
 // The same breakpoint as SidebarProvider's mobile sheet.
@@ -51,19 +54,29 @@ const trail = computed<readonly TrailItem[]>(() => pageTrail.value ?? [{ label: 
 const realtime = useRealtimeStore()
 const devices = useDevicesStore()
 
-/** Messages of automations stay until closed: they may be the only sign that something happened. */
-const stopNotifications = realtime.onAutomationNotified((notification) => {
-  const code = `errors.${notification.code}`
-  const options = {
-    description: notification.message ?? t(te(code) ? code : 'errors.unknown'),
-    duration: Infinity,
-  }
-  if (notification.code) toast.error(notification.automationName, options)
-  else toast.info(notification.automationName, options)
+const notifications = useNotificationsStore()
+const notificationText = useNotificationText()
+
+/** A notification pops up once; the bell keeps it for later, also when no page was open. */
+const stopNotifications = realtime.onNotification(({ notification, quiet }) => {
+  notifications.receive(notification)
+  if (quiet) return
+  const show = notification.code?.startsWith('automations.') ? toast.error : toast.info
+  show(notification.title, {
+    id: notification.id,
+    description: notificationText(notification),
+    duration: 10_000,
+  })
 })
+/** Without an answer the bell keeps what it has; the notifications page tells about the error. */
+const loadNotifications = () => notifications.load().catch(() => undefined)
+// Messages sent while the connection was down are gone, so ask for what they were about.
+watch([() => realtime.notificationsVersion, () => realtime.resyncCount], loadNotifications)
+watch([() => realtime.homeVersion, () => realtime.resyncCount], () => homeStore.load(true))
 
 onMounted(() => {
   void homeStore.load()
+  void loadNotifications()
   void realtime.start()
 })
 
@@ -72,6 +85,7 @@ onBeforeUnmount(() => {
   void realtime.stop()
   realtime.reset()
   devices.reset()
+  notifications.reset()
 })
 </script>
 
@@ -128,6 +142,7 @@ onBeforeUnmount(() => {
           </BreadcrumbList>
         </Breadcrumb>
         <div class="ml-auto flex shrink-0 items-center sm:gap-1">
+          <NotificationBell />
           <ThemeMenu />
           <LanguageMenu />
           <Separator orientation="vertical" class="mx-1 hidden data-[orientation=vertical]:h-5 sm:block" />
