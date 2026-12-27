@@ -1,6 +1,6 @@
 # Phase 3, milestone 3.2: home modes, presence and notifications
 
-Status: in progress. This milestone builds on the engine of [milestone 3.1](phase-3-automation.md).
+Status: built, in review. This milestone builds on the engine of [milestone 3.1](phase-3-automation.md).
 
 ## Goal
 
@@ -33,13 +33,15 @@ A Viewer is often a guest or a tablet on the wall, so Viewers see only themselve
 - **Share with the household** off: only the person sees their state.
 - **Use my devices** off: the devices no longer count and the state becomes unknown. The person can still set it by hand.
 
-Both work at once, and also for the past: old automation runs that mention the person disappear for everybody else.
+Both work at once, and also for the past: old automation runs that mention the person disappear for everybody, the
+person included.
 
 **An Admin** adds and deletes people and picks their devices. The person gets a notification when their devices change or when they are removed. An Admin can switch sharing or tracking off for somebody, never on. The account of a person is chosen once and stays. When the account is deleted, the person goes with it, so a private person never turns into one that the Admin manages.
 
 **The device behind a person.** Today everybody can open the page of a phone and read "present". So a device that is linked to a person shows no values, no availability and no history to anybody. No new history is recorded while it is linked. Automations cannot use its values directly; they use the person.
 
-**Limits we state openly.** The owner of the server can read the database. A light that an automation switches on is visible to all. A notification that somebody already received stays with them.
+**Limits we state openly.** The owner of the server can read the database. A light that an automation switches on is visible to all. A notification that somebody already received stays with them. When a device is
+no longer linked to a person, its current values are visible again; the person is told about the change.
 
 ## A phone that loses its connection
 
@@ -99,6 +101,9 @@ People come back with their devices, but always private. A file cannot share som
 | Does presence change the mode? | Not by itself; an automation template does it | One place for rules, and it shows in the runs |
 | Who sets the mode? | Admins and Members | Like controlling a device |
 | Does a private person count as "everybody"? | No | Otherwise the result would reveal their state; the page tells them |
+| Which movements start an automation? | Only one that a device was seen making: from away to home, or back | A first value, a restart or a new link is not a movement |
+| Who is told about a movement? | Only pages of accounts that may see the person | Even an empty message would say that somebody moved |
+| When is a notification read? | When its page shows it | No extra button to press |
 | Hide the tracker per user or for all? | For all | One rule in one place, no live update can reach the wrong page |
 
 ## Steps
