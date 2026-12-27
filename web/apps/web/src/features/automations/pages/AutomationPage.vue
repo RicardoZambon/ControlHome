@@ -27,10 +27,9 @@ import {
   toast,
 } from '@controlhome/ui'
 import { DoorOpen, Play, RefreshCw, Save, Sunset, Trash, WashingMachine } from '@lucide/vue'
-import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import FormAlert from '../../../components/FormAlert.vue'
 import PageHeader from '../../../components/PageHeader.vue'
 import { usePageTrail } from '../../../composables/usePageTrail'
@@ -62,6 +61,7 @@ import AddMenu from '../components/AddMenu.vue'
 import ChoiceField from '../components/ChoiceField.vue'
 import ConditionFields from '../components/ConditionFields.vue'
 import EntryCard from '../components/EntryCard.vue'
+import LeaveGuard from '../components/LeaveGuard.vue'
 import RunHistory from '../components/RunHistory.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import TriggerFields from '../components/TriggerFields.vue'
@@ -299,28 +299,6 @@ async function confirmDelete(): Promise<void> {
     deleting.value = false
   }
 }
-
-// --- Leaving with unsaved changes ----------------------------------------------------------------------------------------
-const leaveOpen = ref(false)
-let leave: ((go: boolean) => void) | undefined
-function answerLeave(go: boolean): void {
-  leaveOpen.value = false
-  leave?.(go)
-  leave = undefined
-}
-onBeforeRouteLeave((to) => {
-  // The session ended: the sign-in page must open (the form cannot be saved anyway).
-  if (!session.isAdmin || !dirty.value || to.name === 'login') return true
-  leaveOpen.value = true
-  return new Promise<boolean>((resolve) => {
-    leave?.(false)
-    leave = resolve
-  })
-})
-
-useEventListener(window, 'beforeunload', (event: BeforeUnloadEvent) => {
-  if (session.isAdmin && dirty.value) event.preventDefault()
-})
 
 const time = (value: string) => formatDateTime(value, locale.value, home.home.value?.timeZoneId)
 </script>
@@ -594,19 +572,6 @@ const time = (value: string) => formatDateTime(value, locale.value, home.home.va
       </AlertDialogContent>
     </AlertDialog>
 
-    <AlertDialog :open="leaveOpen" @update:open="(open) => !open && answerLeave(false)">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle class="font-serif text-2xl font-medium tracking-tight">
-            {{ t('automations.leave.title') }}
-          </AlertDialogTitle>
-          <AlertDialogDescription>{{ t('automations.leave.description') }}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{{ t('automations.leave.stay') }}</AlertDialogCancel>
-          <Button variant="destructive" @click="answerLeave(true)">{{ t('automations.leave.go') }}</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <LeaveGuard :dirty="dirty" />
   </div>
 </template>

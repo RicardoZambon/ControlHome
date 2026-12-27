@@ -16,6 +16,7 @@ public sealed class SceneService(
     IControlHomeDb db,
     AutomationChecker checker,
     SceneRunner runner,
+    IAutomationRuntime runtime,
     SafetyGrantStore grants,
     IRuntimeStatus runtimeStatus,
     IRealtimePublisher publisher,
@@ -70,12 +71,14 @@ public sealed class SceneService(
             return AutomationService.Outdated();
         }
 
+        var before = scene.GetCommands();
         if (await ApplyAsync(scene, request, principal, timeProvider.GetUtcNow(), cancellationToken) is { } error)
         {
             return error;
         }
 
         scene.Version++;
+        var withdrawn = await WithdrawPermissionsAsync(id, before, request.Commands, cancellationToken);
         try
         {
             await SaveAsync(AuditActions.SceneUpdated, scene, cancellationToken);
@@ -83,6 +86,11 @@ public sealed class SceneService(
         catch (DbUpdateConcurrencyException)
         {
             return AutomationService.Outdated();
+        }
+
+        if (withdrawn)
+        {
+            await runtime.ReloadAsync();
         }
 
         return await GetAsync(id, cancellationToken);
@@ -162,6 +170,36 @@ public sealed class SceneService(
             null,
             CancellationToken.None);
         return new SceneActivationDto(results);
+    }
+
+    /// <summary>
+    /// An Admin allowed an automation what its scenes did then. When this scene gets another safety-critical command, the
+    /// automations that use it lose their permission until an Admin allows them again.
+    /// </summary>
+    private async Task<bool> WithdrawPermissionsAsync(
+        Guid id,
+        IReadOnlyList<SceneCommand> before,
+        IReadOnlyList<SceneCommand> after,
+        CancellationToken cancellationToken)
+    {
+        var facts = await checker.LoadAsync([before, after], [], cancellationToken);
+        if (facts.CriticalCommands(after).IsSubsetOf(facts.CriticalCommands(before)))
+        {
+            return false;
+        }
+
+        var withdrawn = false;
+        foreach (var automation in await db.Automations.Where(a => a.AllowSafetyCritical).ToListAsync(cancellationToken))
+        {
+            if (automation.GetDefinition().Actions.OfType<SceneAction>().Any(s => s.SceneId == id))
+            {
+                automation.AllowSafetyCritical = false;
+                automation.Version++;
+                withdrawn = true;
+            }
+        }
+
+        return withdrawn;
     }
 
     private static AppError NotFound() => AppError.NotFound(ErrorCodes.ScenesNotFound, "No such scene.");

@@ -34,6 +34,9 @@ public sealed record TrackedCommand(
     /// <summary>The scene or automation behind it, for the audit entry; <c>null</c> for a person's own command.</summary>
     public CommandOrigin? Origin { get; init; }
 
+    /// <summary>The device was in the target state before: the connector's acceptance is enough, no report is awaited.</summary>
+    public bool AlreadyMet { get; init; }
+
     /// <summary>Gets the final status, for a sender that waits for it.</summary>
     public TaskCompletionSource<CommandStatusDto>? Completion { get; init; }
 }
@@ -283,7 +286,6 @@ public sealed partial class CommandTracker : IStateChangeSubscriber, IDisposable
                 {
                     dropped.Completion?.TrySetResult(new CommandStatusDto(dropped.CommandId, CommandStatuses.Superseded, null));
                 }
-
             }
 
             _windows.Clear();
@@ -368,7 +370,7 @@ public sealed partial class CommandTracker : IStateChangeSubscriber, IDisposable
 
     private async Task RunAsync(TrackedCommand command)
     {
-        var waiter = command.Definition.Confirmation == ConfirmationMode.AwaitState ? AddWaiter(command) : null;
+        var waiter = command.Definition.Confirmation == ConfirmationMode.AwaitState && !command.AlreadyMet ? AddWaiter(command) : null;
         using var timeout = new CancellationTokenSource(command.Timeout, _time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, _stopping.Token);
         string status;

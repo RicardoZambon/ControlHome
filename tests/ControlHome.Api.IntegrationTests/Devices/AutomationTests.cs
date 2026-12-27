@@ -4,10 +4,12 @@ using System.Text.Json;
 using ControlHome.Application.Automations;
 using ControlHome.Application.Devices;
 using ControlHome.Automation;
+using ControlHome.Connectors.Abstractions;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.Automations;
+using ControlHome.Infrastructure.Devices;
 using ControlHome.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -256,6 +258,74 @@ public sealed class AutomationTests(DevicesApiFactory factory) : DevicesTestBase
         await activated.ShouldHaveStatusAsync(HttpStatusCode.OK);
         (await activated.Content.ReadFromJsonAsync<SceneActivationDto>(Ct))!.Results.Select(r => r.Succeeded).ShouldBe([true, true]);
         (await AuditEntriesAsync("scenes.activated")).ShouldHaveSingleItem().ActorName.ShouldBe("member");
+    }
+
+    [Fact]
+    public async Task A_permission_does_not_cover_what_a_scene_or_a_device_becomes_later()
+    {
+        var (admin, _, viewer) = await SignInAllAsync();
+        var (_, blind) = await GadgetsAsync(admin);
+        await CreateIntegrationAsync(admin);
+        var devices = await WaitForDevicesAsync(viewer, 8);
+        var door = MainEndpoint(DeviceOfClass(devices, DeviceClasses.Lock)).Id;
+        var unlock = new CommandAction(door, CapabilityIds.Lock, "unlock");
+        var openBlind = new SceneCommand(MainEndpoint(blind).Id, CapabilityIds.Cover, "open");
+        var scene = await CreateSceneAsync(admin, "Evening", openBlind);
+
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        var usesScene = await AllowedAsync("Uses the scene", new([new TimeTrigger("04:00")], null, [unlock, new SceneAction(scene.Id)]));
+        await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
+        var usesBlind = await AllowedAsync("Uses the blind", new([new TimeTrigger("04:00")], null, [unlock, Open(blind)]));
+
+        // A new name changes nothing.
+        scene = await SaveSceneAsync(scene, "Late evening", false, openBlind);
+        (await GetAsync(usesScene.Id)).AllowSafetyCritical.ShouldBeTrue();
+
+        // The scene now unlocks the door too: only the automation that uses it has to be allowed again.
+        await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
+        await SaveSceneAsync(scene, "Late evening", true, openBlind, new SceneCommand(door, CapabilityIds.Lock, "unlock"));
+        var withdrawn = await GetAsync(usesScene.Id);
+        withdrawn.AllowSafetyCritical.ShouldBeFalse();
+        withdrawn.Problems.Select(p => p.Code).ShouldContain("automations.safety_permission_required");
+        (await GetAsync(usesBlind.Id)).AllowSafetyCritical.ShouldBeTrue();
+
+        // The connector now says that the blind is a garage door.
+        var (integrationId, externalId, key) = await QueryDbAsync(async db =>
+        {
+            var device = await db.Devices.AsNoTracking().Include(d => d.Endpoints).SingleAsync(d => d.Id == blind.Id, Ct);
+            return (device.IntegrationId, device.ExternalId, device.Endpoints.Single().Key);
+        });
+        await Factory.Services.GetRequiredService<IDeviceInventory>().UpsertAsync(
+            integrationId,
+            new DiscoveredDevice(
+                externalId,
+                blind.Name,
+                DeviceClasses.Garage,
+                null,
+                null,
+                null,
+                null,
+                new Dictionary<string, string>(),
+                null,
+                [new DiscoveredEndpoint(key, null, [CapabilityBinding.Of(CapabilityIds.Cover)])]),
+            Ct);
+        (await GetAsync(usesBlind.Id)).AllowSafetyCritical.ShouldBeFalse();
+
+        async Task<AutomationDto> GetAsync(Guid id) => (await viewer.GetFromJsonAsync<AutomationDto>($"/api/automations/{id}", Ct))!;
+
+        async Task<AutomationDto> AllowedAsync(string name, AutomationDefinition definition)
+        {
+            using var response = await SaveAsync(admin, name, definition, allowSafetyCritical: true);
+            await response.ShouldHaveStatusAsync(HttpStatusCode.Created);
+            return (await response.Content.ReadFromJsonAsync<AutomationDto>(Ct))!;
+        }
+
+        async Task<SceneDto> SaveSceneAsync(SceneDto old, string name, bool allow, params SceneCommand[] commands)
+        {
+            using var response = await admin.PutAsJsonAsync($"/api/scenes/{old.Id}", new SaveSceneRequest(name, commands, allow, old.Version), Ct);
+            await response.ShouldHaveStatusAsync(HttpStatusCode.OK);
+            return (await response.Content.ReadFromJsonAsync<SceneDto>(Ct))!;
+        }
     }
 
     [Fact]

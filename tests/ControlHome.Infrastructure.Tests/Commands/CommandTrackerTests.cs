@@ -101,6 +101,28 @@ public sealed class CommandTrackerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_command_to_a_device_already_there_needs_no_report()
+    {
+        _dispatcher.Outcome = _ => CommandOutcome.AcceptedOutcome;
+        var command = Command(CapabilityIds.Switch, "turnOn", _onAttribute) with { AlreadyMet = true };
+
+        _tracker.Submit(command);
+
+        await WaitForStatusAsync(command.CommandId, CommandStatuses.Confirmed);
+    }
+
+    [Fact]
+    public void Only_a_known_target_value_counts_as_already_there()
+    {
+        var on = Command(CapabilityIds.Switch, "turnOn", _onAttribute).Confirmation;
+        on.IsMet(new Dictionary<int, StateValue> { [41] = StateValue.True }).ShouldBeTrue();
+        on.IsMet(new Dictionary<int, StateValue> { [41] = StateValue.False }).ShouldBeFalse();
+        on.IsMet(new Dictionary<int, StateValue>()).ShouldBeFalse();
+        Command(CapabilityIds.Switch, "toggle", _onAttribute).Confirmation
+            .IsMet(new Dictionary<int, StateValue> { [41] = StateValue.True }).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task An_accepted_lock_is_not_confirmed_by_the_old_state_and_times_out()
     {
         _dispatcher.Outcome = _ => CommandOutcome.AcceptedOutcome;

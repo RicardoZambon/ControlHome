@@ -309,6 +309,58 @@ public sealed class AutomationEngineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Button_presses_are_never_a_loop_even_when_the_run_controls_the_same_device()
+    {
+        var button = new AttributeRef(_lamp.EndpointId, "button", "press");
+        await StartAsync(Make([new StateTrigger(button.EndpointId, "button", "press")], [LampOn]));
+        for (var i = 0; i < AutomationEngine.MaxDepth + 3; i++)
+        {
+            Press(button, _time.GetUtcNow());
+            (await RunAsync(i)).Status.ShouldBe(AutomationRunStatuses.Completed);
+            await AdvanceAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [Fact]
+    public async Task A_button_press_that_arrives_much_later_is_ignored()
+    {
+        var button = new AttributeRef(_lamp.EndpointId, "button", "press");
+        await StartAsync(Make([new StateTrigger(button.EndpointId, "button", "press")], [LampOn]));
+        Press(button, _time.GetUtcNow() - TimeSpan.FromHours(2));
+        await SettleAsync();
+        _store.Runs.ShouldBeEmpty();
+        Press(button, _time.GetUtcNow() - TimeSpan.FromSeconds(30));
+        await RunAsync(0);
+    }
+
+    [Fact]
+    public async Task A_clock_set_back_neither_silences_the_schedule_nor_counts_old_starts()
+    {
+        var time = new SettableTime(DateTimeOffset.Parse("2026-01-13T17:59:00Z", CultureInfo.InvariantCulture));
+        await using var engine = new AutomationEngine(_store, _states, _actions, time, NullLogger<AutomationEngine>.Instance);
+        _store.Snapshot = new EngineSnapshot(HomeSettings.Utc, [Make([new TimeTrigger("18:00"), DoorOpens], [LampOn])]);
+        await engine.StartAsync(Token);
+        for (var i = 0; i < AutomationEngine.MaxStartsPerWindow; i++)
+        {
+            Open();
+            await EventuallyAsync(() => _store.Runs.Count(r => r.FinishedAtUtc is not null) == i + 1);
+            await engine.WhenHandledAsync();
+        }
+
+        // Three days back: one more start is fine, and 18:00 comes on the corrected day.
+        time.Now = DateTimeOffset.Parse("2026-01-10T17:59:30Z", CultureInfo.InvariantCulture);
+        Open();
+        await EventuallyAsync(() => _store.Runs.Count(r => r.FinishedAtUtc is not null) == AutomationEngine.MaxStartsPerWindow + 1);
+        _store.Disabled.ShouldBeEmpty();
+        await engine.WhenHandledAsync();
+        time.Now = DateTimeOffset.Parse("2026-01-10T18:00:01Z", CultureInfo.InvariantCulture);
+        await engine.WhenHandledAsync();
+        await EventuallyAsync(() => _store.Runs.Count(r => r.GetTrace()!.Trigger.Type == TimeTrigger.Type) == 1);
+
+        void Open() => engine.OnChanges([new AttributeChange(_door, StateValue.False, StateValue.True, time.Now)]);
+    }
+
+    [Fact]
     public async Task An_automation_that_starts_too_often_is_switched_off()
     {
         var automation = Make([DoorOpens], [new NotifyAction("open")]);
@@ -391,6 +443,17 @@ public sealed class AutomationEngineTests : IAsyncDisposable
         await SettleAsync();
         _time.Advance(delta);
         await SettleAsync();
+    }
+
+    private void Press(AttributeRef button, DateTimeOffset at) =>
+        _engine.OnChanges([new AttributeChange(button, null, StateValue.String("single"), at, IsEvent: true)]);
+
+    /// <summary>A clock that can go back (<see cref="FakeTimeProvider"/> cannot); its timers are real.</summary>
+    private sealed class SettableTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private void Change(AttributeRef attribute, StateValue value)

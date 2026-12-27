@@ -172,6 +172,17 @@ public sealed class DeviceCommandService(
             return Duplicate();
         }
 
+        var confirmation = CommandConfirmation.For(
+            definition!,
+            command,
+            arguments,
+            capability.Attributes.ToDictionary(a => a.Key, a => a.Id, StringComparer.Ordinal));
+
+        // A scene or an automation must not stop at a lamp that is on already. A safety-critical command always waits for
+        // the device's own report.
+        var alreadyMet = origin is not null
+            && !safetyCritical
+            && confirmation.IsMet(values.Where(v => !v.Value.Restored).ToDictionary(v => v.Key, v => v.Value.Value));
         var cloud = connectors.Find(target.ConnectorKey)?.Descriptor.Features.Cloud == true;
         var commandId = Guid.CreateVersion7();
         tracker.Submit(new TrackedCommand(
@@ -180,11 +191,7 @@ public sealed class DeviceCommandService(
             endpointId,
             request.CapabilityId,
             command,
-            CommandConfirmation.For(
-                definition!,
-                command,
-                arguments,
-                capability.Attributes.ToDictionary(a => a.Key, a => a.Id, StringComparer.Ordinal)),
+            confirmation,
             new DeviceCommandBatch(
                 target.ExternalId,
                 [new DeviceCommand(target.EndpointKey, request.CapabilityId, command.Name, arguments)],
@@ -195,6 +202,7 @@ public sealed class DeviceCommandService(
             AuditArguments: !safetyCritical)
         {
             Origin = origin,
+            AlreadyMet = alreadyMet,
             Completion = completion,
         });
         return commandId;

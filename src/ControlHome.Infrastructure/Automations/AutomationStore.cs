@@ -7,6 +7,7 @@ using ControlHome.Automation;
 using ControlHome.Domain.Auditing;
 using ControlHome.Domain.Automations;
 using ControlHome.Infrastructure.Devices;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,9 @@ public sealed partial class AutomationStore(
     public const int KeptRuns = 50;
     public const int KeptUnmet = 20;
     public const int MaxPending = 1000;
+
+    /// <summary><see cref="SqlException.Number"/> of a command that took too long: worth another try.</summary>
+    private const int SqlTimeout = -2;
 
     /// <summary>Between two writes: a busy automation is written, and announced to the pages, a few times a second at most.</summary>
     private static readonly TimeSpan _spacing = TimeSpan.FromMilliseconds(250);
@@ -273,7 +277,7 @@ public sealed partial class AutomationStore(
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException ex) when (ex.InnerException is not SqlException { Number: SqlTimeout })
         {
             if (await db.Automations.AsNoTracking().AnyAsync(a => a.Id == automationId, cancellationToken).ConfigureAwait(false))
             {

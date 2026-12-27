@@ -10,7 +10,13 @@ import type {
   Weekday,
 } from '@controlhome/api-client'
 import { useI18n } from 'vue-i18n'
-import { attributeLabel, commandLabel, formatMeasurement, valueLabel } from '../../components/devices/format'
+import {
+  attributeLabel,
+  commandLabel,
+  formatMeasurement,
+  translatedValue,
+  valueLabel,
+} from '../../components/devices/format'
 import { fromStateValue } from '../../lib/stateValue'
 import { WEEKDAYS, findCommand, findSchema } from './builder'
 import type { AutomationHome } from './useAutomationHome'
@@ -51,8 +57,9 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
   function value(ref: Ref, state: StateValue | null | undefined): string {
     const plain = fromStateValue(state)
     if (typeof plain === 'boolean') {
-      if (ref.attribute === 'on') return plain ? t('device.state.on') : t('device.state.off')
-      return plain ? t('schema.true') : t('schema.false')
+      return (
+        translatedValue(ref.attribute, String(plain), t, te) ?? (plain ? t('schema.true') : t('schema.false'))
+      )
     }
     if (typeof plain === 'number') return number(ref, plain)
     if (typeof plain === 'string') return valueLabel(ref.attribute, plain, t, te)

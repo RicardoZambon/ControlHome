@@ -405,3 +405,36 @@ describe('the builder', () => {
     expect((api.updateAutomation.mock.calls[0]![0] as { body: SaveAutomationRequest }).body.version).toBe(4)
   })
 })
+
+describe('leaving a page with unsaved changes', () => {
+  it.each([
+    ['/automations/a1', 'Evening lights'],
+    ['/scenes/s1', 'Movie night'],
+  ])('asks first on %s', async (path, name) => {
+    signedIn('Admin')
+    const { main, router } = await open(path)
+    const field = main().find<HTMLInputElement>('input')
+    expect(field.element.value).toBe(name)
+    await field.setValue('Another name')
+
+    const stay = router.push('/automations')
+    await flushPromises()
+    await click('Keep editing')
+    await stay
+    expect(router.currentRoute.value.path).toBe(path)
+    expect(field.element.value).toBe('Another name')
+
+    const go = router.push('/automations')
+    await flushPromises()
+    await click('Leave')
+    await go
+    expect(router.currentRoute.value.path).toBe('/automations')
+  })
+
+  it('does not ask when nothing changed', async () => {
+    signedIn('Admin')
+    const { router } = await open('/scenes/s1')
+    await router.push('/automations')
+    expect(router.currentRoute.value.path).toBe('/automations')
+  })
+})

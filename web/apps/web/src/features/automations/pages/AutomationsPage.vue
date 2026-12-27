@@ -49,9 +49,12 @@ const tab = computed({
   set: (value) => void router.replace({ query: value === 'scenes' ? { tab: 'scenes' } : {} }),
 })
 
+let fetches = 0
 async function fetchAll(): Promise<void> {
+  const current = ++fetches
   const [list] = await Promise.all([listAutomations().then(unwrap), home.load()])
-  automations.value = list
+  // Changes may come fast: an older answer must not replace a newer one.
+  if (current === fetches) automations.value = list
 }
 async function load(): Promise<void> {
   loading.value = true

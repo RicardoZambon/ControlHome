@@ -161,6 +161,16 @@ public sealed class AutomationChecker(IControlHomeDb db)
             return check.Finish(allowSafetyCritical);
         }
 
+        /// <summary>The safety-critical commands of a scene, with their arguments (to compare two versions).</summary>
+        public IReadOnlySet<string> CriticalCommands(IReadOnlyList<SceneCommand> commands)
+        {
+            ArgumentNullException.ThrowIfNull(commands);
+            return commands
+                .Where(c => IsGated(c.EndpointId, c.CapabilityId, c.Command))
+                .Select(CapabilityJson.Serialize)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
         public AutomationCheck CheckAutomation(AutomationDefinition definition, bool allowSafetyCritical)
         {
             ArgumentNullException.ThrowIfNull(definition);

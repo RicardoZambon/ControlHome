@@ -191,7 +191,7 @@
     "allow": "Allow safety-critical actions",
     "command": "This action needs a safety PIN.",
     "automation": "This automation can unlock or open something by itself, with nobody confirming it. Every save asks for your safety PIN.",
-    "scene": "This scene can unlock or open something. Saving it asks for your safety PIN, and so does activating it.",
+    "scene": "This scene can unlock or open something. Saving it asks for your safety PIN, and so does activating it. If you add another such command later, automations that use this scene need permission again.",
     "prompt": "Allow {name}?",
     "runPrompt": "Run {name}?",
     "scenePrompt": "Activate {name}?"
@@ -209,7 +209,7 @@
   },
   "leave": {
     "title": "Leave without saving?",
-    "description": "Your changes to this automation will be lost.",
+    "description": "Your changes will be lost.",
     "stay": "Keep editing",
     "go": "Leave"
   },

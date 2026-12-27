@@ -191,7 +191,7 @@
     "allow": "Permitir ações críticas de segurança",
     "command": "Esta ação exige um PIN de segurança.",
     "automation": "Esta automação pode destrancar ou abrir algo sozinha, sem ninguém confirmar. Cada salvamento pede seu PIN de segurança.",
-    "scene": "Esta cena pode destrancar ou abrir algo. Salvá-la pede seu PIN de segurança, e ativá-la também.",
+    "scene": "Esta cena pode destrancar ou abrir algo. Salvá-la pede seu PIN de segurança, e ativá-la também. Se você incluir outro comando desse tipo depois, as automações que usam esta cena precisarão de permissão de novo.",
     "prompt": "Permitir {name}?",
     "runPrompt": "Executar {name}?",
     "scenePrompt": "Ativar {name}?"
@@ -209,7 +209,7 @@
   },
   "leave": {
     "title": "Sair sem salvar?",
-    "description": "Suas alterações nesta automação serão perdidas.",
+    "description": "Suas alterações serão perdidas.",
     "stay": "Continuar editando",
     "go": "Sair"
   },

@@ -94,6 +94,16 @@ public sealed class CommandConfirmation
             : new CommandConfirmation([.. targets.Keys], targets, anyChange: false);
     }
 
+    /// <summary>
+    /// Every target already has its value, so nothing may be reported: a device that is on often says nothing when it is
+    /// switched on again. Never true without targets (<c>toggle</c>).
+    /// </summary>
+    public bool IsMet(IReadOnlyDictionary<int, StateValue> current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        return _targets.Count > 0 && _targets.All(t => current.TryGetValue(t.Key, out var value) && t.Value.Confirms(value));
+    }
+
     /// <summary>The progress of one command (not thread-safe: the caller serializes it).</summary>
     public Progress Start() => new(this);
 

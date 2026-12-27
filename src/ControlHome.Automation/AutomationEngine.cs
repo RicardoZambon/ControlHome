@@ -46,6 +46,12 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     /// <summary>How long a change on a device counts as caused by the run that sent it a command.</summary>
     public static readonly TimeSpan CauseWindow = TimeSpan.FromSeconds(30);
 
+    /// <summary>A button press that arrives later than this is ignored (the vendor's cloud was unreachable).</summary>
+    public static readonly TimeSpan MaxEventAge = TimeSpan.FromMinutes(1);
+
+    /// <summary>The clock may go back this much without a new schedule: a small correction must not repeat a time trigger.</summary>
+    public static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(1);
+
     public static readonly TimeSpan RateWindow = TimeSpan.FromMinutes(1);
     public const int MaxDepth = 5;
     public const int MaxStartsPerWindow = 30;
@@ -70,6 +76,8 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     private readonly HashSet<Run> _runs = [];
     private HomeSettings _home = HomeSettings.Utc;
     private long _appliedLoad;
+    private long _failedLoad;
+    private DateTimeOffset _lastNow;
     private DateTimeOffset? _reloadAt;
 
     private Channel<Message>? _messages;
@@ -181,7 +189,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                 LogLoadFailed(ex);
             }
 
-            Post(new LoadFailed());
+            Post(new LoadFailed(number));
             return;
         }
 
@@ -247,6 +255,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                     Volatile.Write(ref _tickQueued, 0);
                 }
 
+                CheckClock();
                 FireDue();
                 await HandleAsync(message).ConfigureAwait(false);
             }
@@ -275,7 +284,8 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                 Apply(loaded);
                 loaded.Done.TrySetResult();
                 break;
-            case LoadFailed:
+            case LoadFailed failed:
+                _failedLoad = Math.Max(_failedLoad, failed.Number);
                 _reloadAt = _time.GetUtcNow() + _reloadRetry;
                 break;
             case Manual manual:
@@ -302,7 +312,11 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         }
 
         _appliedLoad = loaded.Number;
-        _reloadAt = null;
+        if (loaded.Number > _failedLoad)
+        {
+            _reloadAt = null;
+        }
+
         var now = _time.GetUtcNow();
         var sameHome = _home.Equals(loaded.Snapshot.Home);
         _home = loaded.Snapshot.Home;
@@ -379,9 +393,50 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         }
     }
 
+    /// <summary>The clock was set back: times kept from before would block or delay automations until it catches up.</summary>
+    private void CheckClock()
+    {
+        var now = _time.GetUtcNow();
+        var back = _lastNow - now;
+        _lastNow = now;
+        if (back <= ClockTolerance)
+        {
+            return;
+        }
+
+        LogClockSetBack(back);
+        foreach (var entry in _entries.Values)
+        {
+            entry.Starts.Clear();
+            Schedule(entry, now);
+            for (var i = 0; i < entry.Waits.Length; i++)
+            {
+                if (entry.Waits[i] is { } wait)
+                {
+                    entry.Waits[i] = wait with { Due = wait.Due - back };
+                }
+            }
+        }
+
+        lock (_causesLock)
+        {
+            foreach (var (endpoint, cause) in _causes.ToList())
+            {
+                _causes[endpoint] = (cause.Depth, cause.At - back);
+            }
+        }
+    }
+
     private void Apply(AttributeChange change)
     {
-        var depth = DepthOf(change.Attribute.EndpointId);
+        if (change.IsEvent && _time.GetUtcNow() - change.ObservedAtUtc > MaxEventAge)
+        {
+            LogOldEvent(change.Attribute.EndpointId);
+            return;
+        }
+
+        // A command changes values; it never presses a button.
+        var depth = change.IsEvent ? 0 : DepthOf(change.Attribute.EndpointId);
         foreach (var entry in _entries.Values.Where(e => e.Listening).ToList())
         {
             int? fired = null;
@@ -842,6 +897,12 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Information, Message = "Automation {AutomationId}: skipped a time trigger that was {Late} late")]
     private partial void LogSkipped(Guid automationId, TimeSpan late);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The clock went back by {Back}: automations are scheduled again")]
+    private partial void LogClockSetBack(TimeSpan back);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Ignored an event of endpoint {EndpointId} that arrived too late")]
+    private partial void LogOldEvent(Guid endpointId);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "Automation {AutomationId} is running: trigger ignored")]
     private partial void LogBusy(Guid automationId);
 
@@ -925,7 +986,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
 
     private sealed record Changes(IReadOnlyList<AttributeChange> Items) : Message;
 
-    private sealed record LoadFailed : Message;
+    private sealed record LoadFailed(long Number) : Message;
 
     private sealed record RunFinished(Run Run) : Message;
 

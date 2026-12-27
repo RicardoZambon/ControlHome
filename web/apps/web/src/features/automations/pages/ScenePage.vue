@@ -45,6 +45,7 @@ import {
 } from '../builder'
 import CommandFields from '../components/CommandFields.vue'
 import EntryCard from '../components/EntryCard.vue'
+import LeaveGuard from '../components/LeaveGuard.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import { provideAutomationContext } from '../context'
 import { useStepUp } from '../useAutomationHome'
@@ -69,6 +70,11 @@ const errors = ref<DraftErrors>({})
 const saveError = ref('')
 const saving = ref(false)
 
+const snapshot = () =>
+  JSON.stringify([name.value.trim(), commands.value.map((entry) => entry.value), allowSafetyCritical.value])
+const saved = ref(snapshot())
+const dirty = computed(() => !loading.value && snapshot() !== saved.value)
+
 usePageTrail(() => [
   { label: t('automations.title'), to: { name: 'automations', query: { tab: 'scenes' } } },
   { label: scene.value?.name ?? (sceneId.value ? t('automations.scenes.one') : t('automations.scenes.new')) },
@@ -88,6 +94,7 @@ async function load(): Promise<void> {
       commands.value = loaded.commands.map((command) => item(command))
       allowSafetyCritical.value = loaded.allowSafetyCritical
       errors.value = toDraftErrors(loaded.problems.map(({ path, code }) => [path, code] as const))
+      saved.value = snapshot()
     }
   } catch (error) {
     loadError.value = error
@@ -139,6 +146,7 @@ async function save(): Promise<void> {
       { title: t('automations.safety.prompt', { name: body.name }) },
     )
     if (!result) return
+    saved.value = snapshot()
     toast.success(t('automations.toast.saved', { name: result.name }))
     await router.push({ name: 'automations', query: { tab: 'scenes' } })
   } catch (error) {
@@ -162,6 +170,7 @@ async function confirmDelete(): Promise<void> {
   deleteError.value = ''
   try {
     unwrap(await deleteScene({ path: { id: scene.value.id } }))
+    saved.value = snapshot()
     toast.success(t('automations.toast.deleted', { name: scene.value.name }))
     await router.push({ name: 'automations', query: { tab: 'scenes' } })
   } catch (error) {
@@ -278,5 +287,7 @@ async function confirmDelete(): Promise<void> {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    <LeaveGuard :dirty="dirty" />
   </div>
 </template>
