@@ -364,7 +364,8 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         var relay = DeviceOfClass(await WaitForDevicesAsync(admin, 5), DeviceClasses.Outlet);
         var (person, present) = await AnaAsync(admin, member, devices: 7);
         var on = AttributeId(relay, CapabilityIds.Switch, "on");
-        await InjectAsync(admin, on, StateValue.False);
+        await SendAcceptedAsync(admin, MainEndpoint(relay).Id, CapabilityIds.Switch, "turnOff"); // The plug itself, not only what the app knows.
+        await WaitForStateAsync(admin, on, StateValue.False);
         AutomationAction turnOn = new CommandAction(MainEndpoint(relay).Id, CapabilityIds.Switch, "turnOn");
         var byMode = await CreateAsync(admin, "Mode", new([new ModeTrigger(HomeMode.Night)], null, [turnOn]));
 
