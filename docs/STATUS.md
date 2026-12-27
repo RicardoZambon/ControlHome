@@ -24,8 +24,6 @@ Resume point for whoever (human or agent) continues the work. Updated after ever
   traces, templates and the form builder. Plan, decisions and known limits: `docs/plans/phase-3-automation.md`.
   After the merge: tick 3.1 in the roadmap and decide on tag **v0.3**. Next: 3.2 (home modes, presence, notification
   center).
-- `dotnet restore` stops on a NuGet audit warning for `Microsoft.Extensions.Identity.Core` 10.0.13. It needs a package
-  update on `main`. Until then, use `NuGetAudit=false` for local builds only.
 - Phase 2 is done and tagged **v0.2.0**. Next: owner review and testing of v0.2.0, then Phase 3 (automation).
 - Owner feedback (2026-11-14): signing in again with an app goes straight to the SmartThings sign-in (no token);
   the wizard says the creator token's 24-hour limit does not apply to the connection, and the personal access token
