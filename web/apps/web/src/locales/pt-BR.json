@@ -687,7 +687,8 @@
     },
     "devices": {
       "not_found": "Esse dispositivo não existe mais. Recarregue a página.",
-      "replace_same": "Escolha outro dispositivo: um dispositivo não pode substituir a si mesmo."
+      "replace_same": "Escolha outro dispositivo: um dispositivo não pode substituir a si mesmo.",
+      "replace_loses_pin": "Um controle daqui pede o PIN de segurança e não tem correspondente no novo dispositivo. Desligue essa opção primeiro e depois ligue-a no controle certo do novo dispositivo."
     },
     "endpoints": {
       "not_found": "Esse controle do dispositivo não existe mais. Recarregue a página."

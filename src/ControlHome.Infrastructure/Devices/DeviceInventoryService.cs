@@ -107,11 +107,16 @@ public sealed partial class DeviceInventoryService(
             }
 
             MergeEndpoints(target, device, bindings);
+            var asksForPin = existing is null && PinProtection.TakeOver(target, await ProtectedAsync(db, cancellationToken).ConfigureAwait(false));
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             registry.Register(target);
             if (existing is null)
             {
                 LogImported(integrationId, device.ExternalId, target.Id);
+                if (asksForPin)
+                {
+                    LogAsksForPin(target.Id);
+                }
             }
         }
         finally
@@ -378,13 +383,19 @@ public sealed partial class DeviceInventoryService(
             return NewDeviceError(ErrorCodes.DevicesNotFound);
         }
 
+        // Whoever set the option up decides what happens to it: turning it off needs the PIN.
+        if (PinProtection.WouldBeLost(oldDevice, newDevice))
+        {
+            return AppError.Conflict(
+                ErrorCodes.DevicesReplaceLosesPin,
+                "A control of the old device asks for the safety PIN and the new device has no control that takes its place.");
+        }
+
         // Endpoints match by key, or the only endpoint of each; attributes by capability and key.
         var endpoints = new List<(Endpoint Old, Endpoint New)>();
         foreach (var oldEndpoint in oldDevice.Endpoints)
         {
-            var match = newDevice.Endpoints.SingleOrDefault(e => e.Key == oldEndpoint.Key)
-                ?? (oldDevice.Endpoints.Count == 1 && newDevice.Endpoints.Count == 1 ? newDevice.Endpoints[0] : null);
-            if (match is not null)
+            if (PinProtection.PairOf(oldEndpoint, oldDevice, newDevice) is { } match)
             {
                 endpoints.Add((oldEndpoint, match));
             }
@@ -542,6 +553,10 @@ public sealed partial class DeviceInventoryService(
         }
     }
 
+    /// <summary>The devices with a control on which an Admin asked for the safety PIN.</summary>
+    private static Task<List<Device>> ProtectedAsync(IControlHomeDb db, CancellationToken cancellationToken) =>
+        db.Devices.AsNoTracking().Include(d => d.Endpoints).Where(d => d.Endpoints.Any(e => e.RequiresPin)).ToListAsync(cancellationToken);
+
     private static CapabilityDefinition? DefinitionOf(CapabilityBinding binding) =>
         string.Equals(binding.CapabilityId, CapabilityIds.Generic, StringComparison.Ordinal)
             ? binding.GenericDefinition is { Id: CapabilityIds.Generic } generic ? generic : null
@@ -659,6 +674,9 @@ public sealed partial class DeviceInventoryService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Integration {IntegrationId} imported device {ExternalId} as {DeviceId}")]
     private partial void LogImported(Guid integrationId, string externalId, Guid deviceId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Device {DeviceId} asks for the safety PIN, like the same hardware in another integration")]
+    private partial void LogAsksForPin(Guid deviceId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Integration {IntegrationId} no longer reports device {ExternalId}: orphaned")]
     private partial void LogOrphaned(Guid integrationId, string externalId);

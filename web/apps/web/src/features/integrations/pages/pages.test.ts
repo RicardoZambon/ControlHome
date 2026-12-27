@@ -320,6 +320,23 @@ describe('integration setup', () => {
 })
 
 describe('integration page', () => {
+  it.each(['en', 'pt-BR'] as const)(
+    'warns before a control that asks for the PIN goes (%s)',
+    async (locale) => {
+      signedIn('Admin', locale)
+      for (const requiresPin of [false, true]) {
+        const home = basicHome()
+        home[1]!.endpoints[0]!.requiresPin = requiresPin
+        api.listDevices.mockResolvedValue(ok(home))
+        const { wrapper } = await open('/integrations/int-1', locale)
+        await wrapper.get('[data-slot="integration-remove"]').trigger('click')
+        await flushPromises()
+        expect(document.querySelector('[data-slot="integration-pin-warning"]') !== null).toBe(requiresPin)
+        wrapper.unmount()
+      }
+    },
+  )
+
   it('shows the status and the devices, turns it off, and removes it after confirming', async () => {
     signedIn('Admin', 'en')
     const { wrapper, router } = await open('/integrations/int-1')

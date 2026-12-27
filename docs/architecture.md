@@ -587,7 +587,10 @@ and deleting an integration never waits on years of history. Times are UTC `date
   - The app cannot recognize a gate on a plain relay. An Admin turns on "Ask for the safety PIN" for that control
     (`Endpoint.RequiresPin`, `PUT /api/endpoints/{id}/pin`, audited): then all its commands except the fail-safe ones are
     safety-critical. It only adds protection. Turning it off needs a step-up, so a session alone cannot remove it.
-    Backups keep it; replacing a device never drops it.
+    Backups keep it, and so does replacing a device: without a matching control on the new device the replacement is
+    refused (409 `devices.replace_loses_pin`) until an Admin turns the option off. A new device with the same MAC address
+    or serial number as a protected one in another integration gets the option too. Hardware without such an identity,
+    or whose last copy was removed with its integration, comes back without it; both dialogs warn about that.
   - From the UI they need a **step-up per-user PIN**, valid for 60 s. Five failures in 15 min lock that user out of
     these commands.
   - Viewer and Kiosk can never send them.

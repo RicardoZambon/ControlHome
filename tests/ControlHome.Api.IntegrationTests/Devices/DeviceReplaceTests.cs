@@ -108,6 +108,51 @@ public sealed class DeviceReplaceTests(DevicesApiFactory factory) : DevicesTestB
     }
 
     [Fact]
+    public async Task The_pin_option_survives_a_replacement_and_a_device_that_comes_back()
+    {
+        var (admin, _, viewer) = await SignInAllAsync();
+        var first = await CreateIntegrationAsync(admin, config: """{"preset":"basic","seed":7}""");
+        var gate = DeviceOfClass(await WaitForDevicesAsync(viewer, 5), DeviceClasses.Outlet);
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{MainEndpoint(gate).Id}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        // The same hardware through a second integration asks for the PIN from the start.
+        await CreateIntegrationAsync(admin, config: """{"preset":"basic","seed":7}""");
+        var copy = (await WaitForDevicesAsync(viewer, 10)).Single(d => d.IntegrationId != first.Id && d.DeviceClass == DeviceClasses.Outlet);
+        MainEndpoint(copy).RequiresPin.ShouldBeTrue();
+
+        // No control of the new device takes the protected one's place: nothing changes.
+        var control = MainEndpoint(copy).Id;
+        await RetireAsync(true);
+        using (var refused = await admin.PostAsJsonAsync($"/api/devices/{gate.Id}/replace", new ReplaceDeviceRequest(copy.Id), Ct))
+        {
+            await refused.ShouldBeProblemAsync(HttpStatusCode.Conflict, "devices.replace_loses_pin");
+        }
+
+        await RetireAsync(false);
+        using (var replaced = await admin.PostAsJsonAsync($"/api/devices/{gate.Id}/replace", new ReplaceDeviceRequest(copy.Id), Ct))
+        {
+            await replaced.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        // The first integration still has the gate and reports it again when it starts.
+        foreach (var enabled in new[] { false, true })
+        {
+            using var saved = await admin.PutAsJsonAsync($"/api/integrations/{first.Id}", new { name = first.Name, enabled }, Ct);
+            await saved.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var again = (await WaitForDevicesAsync(viewer, 10)).Single(d => d.IntegrationId == first.Id && d.DeviceClass == DeviceClasses.Outlet);
+        again.Id.ShouldNotBe(gate.Id);
+        MainEndpoint(again).RequiresPin.ShouldBeTrue();
+
+        Task RetireAsync(bool retired) => QueryDbAsync(
+            db => db.EndpointCapabilities.Where(c => c.EndpointId == control).ExecuteUpdateAsync(s => s.SetProperty(c => c.Retired, retired), Ct));
+    }
+
+    [Fact]
     public async Task Invalid_replacements_are_rejected()
     {
         var (admin, member, viewer) = await SignInAllAsync();

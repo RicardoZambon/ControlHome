@@ -170,6 +170,8 @@
       "sameClass": "Mesmo tipo"
     },
     "summary": "Nome, cômodo, ícone, lugar na planta, favoritos e histórico passam para ele.",
+    "pinTitle": "Este dispositivo pede o PIN de segurança",
+    "pinText": "{integration} ainda informa este dispositivo, então ele pode voltar como novo. Remova-o lá também ou confira, nesse caso, se ele pede o PIN.",
     "confirm": "Substituir",
     "done": "{name} passou para o novo dispositivo.",
     "orphanedTitle": "Não é mais informado",

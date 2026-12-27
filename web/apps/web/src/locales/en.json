@@ -687,7 +687,8 @@
     },
     "devices": {
       "not_found": "That device no longer exists. Reload the page.",
-      "replace_same": "Pick another device: a device can't replace itself."
+      "replace_same": "Pick another device: a device can't replace itself.",
+      "replace_loses_pin": "A control here has no counterpart on the new device and asks for the safety PIN. Turn that option off first, then turn it on for the right control of the new device."
     },
     "endpoints": {
       "not_found": "That device control no longer exists. Reload the page."

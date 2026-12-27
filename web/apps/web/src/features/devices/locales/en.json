@@ -170,6 +170,8 @@
       "sameClass": "Same kind"
     },
     "summary": "Name, room, icon, place on the plan, favorites and history move over.",
+    "pinTitle": "This device asks for the safety PIN",
+    "pinText": "{integration} still reports it, so it can come back as a new device. Remove it there too, or check then that it asks for the PIN.",
     "confirm": "Replace",
     "done": "{name} was handed over to its new device.",
     "orphanedTitle": "No longer reported",
