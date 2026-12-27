@@ -16,7 +16,6 @@ public sealed class SceneService(
     IControlHomeDb db,
     AutomationChecker checker,
     SceneRunner runner,
-    IAutomationRuntime runtime,
     SafetyGrantStore grants,
     IRuntimeStatus runtimeStatus,
     IRealtimePublisher publisher,
@@ -71,14 +70,12 @@ public sealed class SceneService(
             return AutomationService.Outdated();
         }
 
-        var before = scene.GetCommands();
         if (await ApplyAsync(scene, request, principal, timeProvider.GetUtcNow(), cancellationToken) is { } error)
         {
             return error;
         }
 
         scene.Version++;
-        var withdrawn = await WithdrawPermissionsAsync(id, before, request.Commands, cancellationToken);
         try
         {
             await SaveAsync(AuditActions.SceneUpdated, scene, cancellationToken);
@@ -86,11 +83,6 @@ public sealed class SceneService(
         catch (DbUpdateConcurrencyException)
         {
             return AutomationService.Outdated();
-        }
-
-        if (withdrawn)
-        {
-            await runtime.ReloadAsync();
         }
 
         return await GetAsync(id, cancellationToken);
@@ -152,54 +144,24 @@ public sealed class SceneService(
 
         var commands = scene.GetCommands();
         var facts = await checker.LoadAsync([commands], [], cancellationToken);
-        var allowed = facts.CheckScene(commands, scene.AllowSafetyCritical).SafetyCritical && scene.AllowSafetyCritical;
-        if (allowed && grants.Use(principal) is { } stepUp)
+        var approved = facts.CheckScene(commands, scene.GetApprovedCommands()).Approved(scene.GetApprovedCommands());
+        if (approved.Count > 0 && grants.Use(principal) is { } stepUp)
         {
             return stepUp;
         }
 
         await auditLog.WriteAsync(
-            new AuditEvent(AuditActions.SceneActivated, SceneTarget, SceneRunner.IdOf(id), new { scene.Name, SafetyCritical = allowed }),
+            new AuditEvent(AuditActions.SceneActivated, SceneTarget, SceneRunner.IdOf(id), new { scene.Name, SafetyCritical = approved.Count > 0 }),
             cancellationToken);
 
         // Not the request's token: a closed page must not leave the scene half done.
         var results = await runner.RunAsync(
             commands,
-            CommandPrincipal.System(scene.Name, allowed),
+            CommandPrincipal.System(scene.Name, approved),
             new CommandOrigin(AuditActorSnapshot.From(actor), SceneId: id),
             null,
             CancellationToken.None);
         return new SceneActivationDto(results);
-    }
-
-    /// <summary>
-    /// An Admin allowed an automation what its scenes did then. When this scene gets another safety-critical command, the
-    /// automations that use it lose their permission until an Admin allows them again.
-    /// </summary>
-    private async Task<bool> WithdrawPermissionsAsync(
-        Guid id,
-        IReadOnlyList<SceneCommand> before,
-        IReadOnlyList<SceneCommand> after,
-        CancellationToken cancellationToken)
-    {
-        var facts = await checker.LoadAsync([before, after], [], cancellationToken);
-        if (facts.CriticalCommands(after).IsSubsetOf(facts.CriticalCommands(before)))
-        {
-            return false;
-        }
-
-        var withdrawn = false;
-        foreach (var automation in await db.Automations.Where(a => a.AllowSafetyCritical).ToListAsync(cancellationToken))
-        {
-            if (automation.GetDefinition().Actions.OfType<SceneAction>().Any(s => s.SceneId == id))
-            {
-                automation.AllowSafetyCritical = false;
-                automation.Version++;
-                withdrawn = true;
-            }
-        }
-
-        return withdrawn;
     }
 
     private static AppError NotFound() => AppError.NotFound(ErrorCodes.ScenesNotFound, "No such scene.");
@@ -230,7 +192,7 @@ public sealed class SceneService(
 
         scene.Name = request.Name.Trim();
         scene.CommandsJson = CapabilityJson.Serialize(request.Commands);
-        scene.AllowSafetyCritical = check.SafetyCritical;
+        scene.ApprovedCommandsJson = CapabilityJson.Serialize(check.Critical);
         scene.UpdatedAtUtc = now;
         return null;
     }
@@ -252,8 +214,8 @@ public sealed class SceneService(
         [
             .. scenes.Zip(commands, (scene, list) =>
             {
-                var check = facts.CheckScene(list, scene.AllowSafetyCritical);
-                return new SceneDto(scene.Id, scene.Name, list, scene.AllowSafetyCritical, check.SafetyCritical, check.Problems, scene.Version, scene.UpdatedAtUtc);
+                var check = facts.CheckScene(list, scene.GetApprovedCommands());
+                return new SceneDto(scene.Id, scene.Name, list, scene.AllowSafetyCritical && check.Allowed, check.SafetyCritical, check.Problems, scene.Version, scene.UpdatedAtUtc);
             }),
         ];
     }

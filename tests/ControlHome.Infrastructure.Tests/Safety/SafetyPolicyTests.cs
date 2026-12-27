@@ -1,4 +1,5 @@
 using ControlHome.Application.Security;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using ControlHome.Domain.Security;
@@ -51,13 +52,18 @@ public sealed class SafetyPolicyTests
 
     [Theory]
     [MemberData(nameof(Commands))]
-    public void System_principals_need_allow_safety_critical_for_gated_commands(string capability, string command, string? deviceClass, bool gated)
+    public void System_principals_need_an_approval_of_exactly_this_gated_command(string capability, string command, string? deviceClass, bool gated)
     {
         var definition = CapabilityCatalog.Find(capability)!.FindCommand(command)!;
 
         SafetyPolicy.Evaluate(CommandPrincipal.System("automation:1"), definition, deviceClass)
             .ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
-        SafetyPolicy.Evaluate(CommandPrincipal.System("automation:1", allowSafetyCritical: true), definition, deviceClass)
-            .ShouldBe(SafetyDecision.Allowed);
+
+        var asked = new ApprovedCommand(Guid.CreateVersion7(), capability, command, null, deviceClass);
+        var approved = CommandPrincipal.System("automation:1", [asked]);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass, asked).ShouldBe(SafetyDecision.Allowed);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass, asked with { EndpointId = Guid.CreateVersion7() })
+            .ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass).ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
     }
 }

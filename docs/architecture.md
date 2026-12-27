@@ -593,8 +593,10 @@ and deleting an integration never waits on years of history. Times are UTC `date
     these commands.
   - Viewer and Kiosk can never send them.
   - Automations and scenes can send them only if an Admin sets `allowSafetyCritical` (audited, and every save asks
-    for the Admin's PIN), and **never when the trigger is unauthenticated**. The permission ends when the device is
-    replaced or changes class, or when a scene the automation uses gets another safety-critical command.
+    for the Admin's PIN), and **never when the trigger is unauthenticated**. The app stores exactly what was
+    approved (`ApprovedCommand`: endpoint, command, arguments, device class; for an automation also the commands of its
+    scenes) and compares it with every such command when it is sent. A scene's approval never counts for the automation
+    that uses it.
   - Fail-safe directions (lock, close) are never restricted.
   - Delivery is **at-most-once**: no retry or hedging, an idempotency key, and the UI control is disabled while the
     command is pending.

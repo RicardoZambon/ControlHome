@@ -21,7 +21,7 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     Enabled = table.Column<bool>(type: "bit", nullable: false),
                     DisabledReason = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     DefinitionJson = table.Column<string>(type: "json", nullable: false),
-                    AllowSafetyCritical = table.Column<bool>(type: "bit", nullable: false),
+                    ApprovedCommandsJson = table.Column<string>(type: "json", nullable: false),
                     Version = table.Column<int>(type: "int", nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "datetime2(3)", nullable: false),
                     UpdatedAtUtc = table.Column<DateTime>(type: "datetime2(3)", nullable: false)
@@ -39,7 +39,7 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     CommandsJson = table.Column<string>(type: "json", nullable: false),
-                    AllowSafetyCritical = table.Column<bool>(type: "bit", nullable: false),
+                    ApprovedCommandsJson = table.Column<string>(type: "json", nullable: false),
                     Version = table.Column<int>(type: "int", nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "datetime2(3)", nullable: false),
                     UpdatedAtUtc = table.Column<DateTime>(type: "datetime2(3)", nullable: false)

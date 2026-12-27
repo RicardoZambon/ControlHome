@@ -12,9 +12,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ControlHome.Application.Automations;
 
-/// <summary>What a check found: problems by path (like field errors), and whether a safety-critical command is in it.</summary>
-public sealed record AutomationCheck(IReadOnlyList<AutomationProblemDto> Problems, bool SafetyCritical)
+/// <summary>What a check found: problems by path (like field errors), and the safety-critical commands in it.</summary>
+/// <param name="Critical">What an Admin approves by saving it, with the commands of the scenes it uses.</param>
+/// <param name="Allowed">All of them are allowed.</param>
+public sealed record AutomationCheck(IReadOnlyList<AutomationProblemDto> Problems, IReadOnlyList<ApprovedCommand> Critical, bool Allowed)
 {
+    public bool SafetyCritical => Critical.Count > 0;
+
+    /// <summary>What may be sent now: approved before, and safety-critical at the moment of the check.</summary>
+    public IReadOnlyList<ApprovedCommand> Approved(IReadOnlyList<ApprovedCommand> approved) =>
+        [.. approved.Where(a => Critical.Any(a.Covers))];
+
     /// <summary>The problems as 400 <c>validation.failed</c>, or <c>null</c> without any.</summary>
     public AppError? ToError() => Problems.Count == 0
         ? null
@@ -141,7 +149,15 @@ public sealed class AutomationChecker(IControlHomeDb db)
         /// <summary>No devices and no scenes: every reference is missing, everything else is checked (a backup's definitions).</summary>
         public static Facts Empty { get; } = new(new Dictionary<Guid, EndpointFacts>(), new Dictionary<Guid, IReadOnlyList<SceneCommand>>(), true);
 
-        public AutomationCheck CheckScene(IReadOnlyList<SceneCommand> commands, bool allowSafetyCritical)
+        /// <summary>Checks a scene that is being saved.</summary>
+        public AutomationCheck CheckScene(IReadOnlyList<SceneCommand> commands, bool allowSafetyCritical) =>
+            CheckScene(commands, _ => allowSafetyCritical);
+
+        /// <summary>Checks a stored scene: the permission counts only for what was approved then.</summary>
+        public AutomationCheck CheckScene(IReadOnlyList<SceneCommand> commands, IReadOnlyList<ApprovedCommand> approved) =>
+            CheckScene(commands, asked => approved.Any(a => a.Covers(asked)));
+
+        private AutomationCheck CheckScene(IReadOnlyList<SceneCommand> commands, Func<ApprovedCommand, bool> isAllowed)
         {
             ArgumentNullException.ThrowIfNull(commands);
             var check = new Findings();
@@ -158,20 +174,18 @@ public sealed class AutomationChecker(IControlHomeDb db)
                 CheckCommand(check, path, command.EndpointId, command.CapabilityId, command.Command, command.Arguments);
             }
 
-            return check.Finish(allowSafetyCritical);
+            return check.Finish(isAllowed);
         }
 
-        /// <summary>The safety-critical commands of a scene, with their arguments (to compare two versions).</summary>
-        public IReadOnlySet<string> CriticalCommands(IReadOnlyList<SceneCommand> commands)
-        {
-            ArgumentNullException.ThrowIfNull(commands);
-            return commands
-                .Where(c => IsGated(c.EndpointId, c.CapabilityId, c.Command))
-                .Select(CapabilityJson.Serialize)
-                .ToHashSet(StringComparer.Ordinal);
-        }
+        /// <summary>Checks an automation that is being saved.</summary>
+        public AutomationCheck CheckAutomation(AutomationDefinition definition, bool allowSafetyCritical) =>
+            CheckAutomation(definition, _ => allowSafetyCritical);
 
-        public AutomationCheck CheckAutomation(AutomationDefinition definition, bool allowSafetyCritical)
+        /// <summary>Checks a stored automation: the permission counts only for what was approved then.</summary>
+        public AutomationCheck CheckAutomation(AutomationDefinition definition, IReadOnlyList<ApprovedCommand> approved) =>
+            CheckAutomation(definition, asked => approved.Any(a => a.Covers(asked)));
+
+        private AutomationCheck CheckAutomation(AutomationDefinition definition, Func<ApprovedCommand, bool> isAllowed)
         {
             ArgumentNullException.ThrowIfNull(definition);
             var check = new Findings();
@@ -204,7 +218,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
                 CheckAction(check, At("definition.actions", i), actions[i]);
             }
 
-            return check.Finish(allowSafetyCritical);
+            return check.Finish(isAllowed);
         }
 
         private void CheckTrigger(Findings check, string path, AutomationTrigger? trigger)
@@ -330,7 +344,11 @@ public sealed class AutomationChecker(IControlHomeDb db)
                     }
 
                     // The scene shows its own problems; here only its safety counts.
-                    check.SafetyCritical |= commands.Any(c => IsGated(c.EndpointId, c.CapabilityId, c.Command));
+                    foreach (var inner in commands.Where(c => IsGated(c.EndpointId, c.CapabilityId, c.Command)))
+                    {
+                        check.Critical.Add(Asked(inner.EndpointId, inner.CapabilityId, inner.Command, inner.Arguments));
+                    }
+
                     break;
                 case DelayAction delay:
                     check.Require(delay.Seconds is >= 1 and <= AutomationLimits.MaxDelaySeconds, $"{path}.seconds", ErrorCodes.AutomationsInvalidValue);
@@ -353,7 +371,10 @@ public sealed class AutomationChecker(IControlHomeDb db)
                 return;
             }
 
-            check.SafetyCritical |= SafetyPolicy.IsGated(command, endpoints[endpointId].DeviceClass);
+            if (SafetyPolicy.IsGated(command, endpoints[endpointId].DeviceClass))
+            {
+                check.Critical.Add(Asked(endpointId, capabilityId!, name, arguments));
+            }
 
             // Without the current state: ranges that depend on a mode are checked again when the command is sent.
             var given = arguments is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } some ? some : _noArguments;
@@ -364,6 +385,9 @@ public sealed class AutomationChecker(IControlHomeDb db)
                     CommandArgumentErrors.CodeFor(error.Kind));
             }
         }
+
+        private ApprovedCommand Asked(Guid endpointId, string capabilityId, string name, JsonElement? arguments) =>
+            new(endpointId, capabilityId, name, arguments, endpoints[endpointId].DeviceClass);
 
         private bool IsGated(Guid endpointId, string? capabilityId, string? name) =>
             name is not null
@@ -413,7 +437,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
     {
         private readonly List<AutomationProblemDto> _problems = [];
 
-        public bool SafetyCritical { get; set; }
+        public List<ApprovedCommand> Critical { get; } = [];
 
         public void Add(string path, string code) => _problems.Add(new AutomationProblemDto(path, code));
 
@@ -431,10 +455,11 @@ public sealed class AutomationChecker(IControlHomeDb db)
             Require(count <= max, path, ErrorCodes.AutomationsTooMany);
         }
 
-        public AutomationCheck Finish(bool allowSafetyCritical)
+        public AutomationCheck Finish(Func<ApprovedCommand, bool> isAllowed)
         {
-            Require(!SafetyCritical || allowSafetyCritical, "allowSafetyCritical", ErrorCodes.AutomationsSafetyPermissionRequired);
-            return new AutomationCheck(_problems, SafetyCritical);
+            var allowed = Critical.All(isAllowed);
+            Require(allowed, "allowSafetyCritical", ErrorCodes.AutomationsSafetyPermissionRequired);
+            return new AutomationCheck(_problems, Critical, allowed);
         }
     }
 }

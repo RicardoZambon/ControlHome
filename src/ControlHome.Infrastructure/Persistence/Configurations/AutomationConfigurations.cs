@@ -16,6 +16,7 @@ internal sealed class SceneConfiguration : IEntityTypeConfiguration<Scene>
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.Name).HasMaxLength(AutomationLimits.NameMaxLength).IsRequired();
         builder.Property(s => s.CommandsJson).HasColumnType("json").IsRequired();
+        builder.Property(s => s.ApprovedCommandsJson).HasColumnType("json").IsRequired();
         builder.Property(s => s.Version).IsConcurrencyToken();
         builder.Property(s => s.CreatedAtUtc).HasConversion(UtcDateTime.Converter).HasColumnType("datetime2(3)");
         builder.Property(s => s.UpdatedAtUtc).HasConversion(UtcDateTime.Converter).HasColumnType("datetime2(3)");
@@ -32,6 +33,7 @@ internal sealed class AutomationRuleConfiguration : IEntityTypeConfiguration<Aut
         builder.Property(a => a.Name).HasMaxLength(AutomationLimits.NameMaxLength).IsRequired();
         builder.Property(a => a.DisabledReason).HasMaxLength(AutomationLimits.CodeMaxLength);
         builder.Property(a => a.DefinitionJson).HasColumnType("json").IsRequired();
+        builder.Property(a => a.ApprovedCommandsJson).HasColumnType("json").IsRequired();
         builder.Property(a => a.Version).IsConcurrencyToken();
         builder.Property(a => a.CreatedAtUtc).HasConversion(UtcDateTime.Converter).HasColumnType("datetime2(3)");
         builder.Property(a => a.UpdatedAtUtc).HasConversion(UtcDateTime.Converter).HasColumnType("datetime2(3)");

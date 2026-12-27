@@ -12,8 +12,11 @@ public sealed class Scene
     /// <summary>The <see cref="SceneCommand"/> list as JSON (<see cref="CapabilityJson"/>).</summary>
     public string CommandsJson { get; set; } = "[]";
 
-    /// <summary>An Admin allowed safety-critical commands, with their PIN.</summary>
-    public bool AllowSafetyCritical { get; set; }
+    /// <summary>The <see cref="ApprovedCommand"/> list as JSON: what an Admin allowed with their PIN.</summary>
+    public string ApprovedCommandsJson { get; set; } = "[]";
+
+    /// <summary>An Admin allowed safety-critical commands (these and no others: <see cref="GetApprovedCommands"/>).</summary>
+    public bool AllowSafetyCritical => GetApprovedCommands().Count > 0;
 
     /// <summary>Goes up with every change; a save based on an older version is refused.</summary>
     public int Version { get; set; } = 1;
@@ -23,6 +26,8 @@ public sealed class Scene
     public DateTimeOffset UpdatedAtUtc { get; set; }
 
     public IReadOnlyList<SceneCommand> GetCommands() => CapabilityJson.Deserialize<List<SceneCommand>>(CommandsJson) ?? [];
+
+    public IReadOnlyList<ApprovedCommand> GetApprovedCommands() => CapabilityJson.Deserialize<List<ApprovedCommand>>(ApprovedCommandsJson) ?? [];
 }
 
 /// <summary>An automation as stored (called a rule here: "automation" is the feature's namespace).</summary>
@@ -40,8 +45,11 @@ public sealed class AutomationRule
     /// <summary>The <see cref="AutomationDefinition"/> as JSON (<see cref="CapabilityJson"/>).</summary>
     public string DefinitionJson { get; set; } = "{}";
 
-    /// <summary>An Admin allowed safety-critical commands, with their PIN.</summary>
-    public bool AllowSafetyCritical { get; set; }
+    /// <summary>The <see cref="ApprovedCommand"/> list as JSON: what an Admin allowed with their PIN.</summary>
+    public string ApprovedCommandsJson { get; set; } = "[]";
+
+    /// <summary>An Admin allowed safety-critical commands (these and no others: <see cref="GetApprovedCommands"/>).</summary>
+    public bool AllowSafetyCritical => GetApprovedCommands().Count > 0;
 
     /// <summary>Goes up with every change; a save based on an older version is refused.</summary>
     public int Version { get; set; } = 1;
@@ -52,6 +60,8 @@ public sealed class AutomationRule
 
     public AutomationDefinition GetDefinition() =>
         CapabilityJson.Deserialize<AutomationDefinition>(DefinitionJson) ?? new AutomationDefinition([], null, []);
+
+    public IReadOnlyList<ApprovedCommand> GetApprovedCommands() => CapabilityJson.Deserialize<List<ApprovedCommand>>(ApprovedCommandsJson) ?? [];
 }
 
 /// <summary>One run of an automation (or a trigger whose conditions were not met), with its trace.</summary>

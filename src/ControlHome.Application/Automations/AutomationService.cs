@@ -158,7 +158,7 @@ public sealed class AutomationService(
 
         var definition = rule.GetDefinition();
         var facts = await checker.LoadAsync([], [definition], cancellationToken);
-        var allowed = facts.CheckAutomation(definition, rule.AllowSafetyCritical).SafetyCritical && rule.AllowSafetyCritical;
+        var allowed = facts.CheckAutomation(definition, rule.GetApprovedCommands()).Approved(rule.GetApprovedCommands()).Count > 0;
         if (allowed && grants.Use(principal) is { } stepUp)
         {
             return stepUp;
@@ -263,7 +263,7 @@ public sealed class AutomationService(
         rule.Enabled = request.Enabled;
         rule.DisabledReason = null;
         rule.DefinitionJson = CapabilityJson.Serialize(request.Definition);
-        rule.AllowSafetyCritical = check.SafetyCritical;
+        rule.ApprovedCommandsJson = CapabilityJson.Serialize(check.Critical);
         rule.UpdatedAtUtc = now;
         return null;
     }
@@ -312,14 +312,14 @@ public sealed class AutomationService(
         [
             .. rules.Zip(definitions, (rule, definition) =>
             {
-                var check = facts.CheckAutomation(definition, rule.AllowSafetyCritical);
+                var check = facts.CheckAutomation(definition, rule.GetApprovedCommands());
                 return new AutomationDto(
                     rule.Id,
                     rule.Name,
                     rule.Enabled,
                     rule.DisabledReason,
                     definition,
-                    rule.AllowSafetyCritical,
+                    rule.AllowSafetyCritical && check.Allowed,
                     check.SafetyCritical,
                     check.Problems,
                     rule.Enabled ? definition.Triggers.Min(t => Schedule.Next(t, now, home)) : null,

@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace ControlHome.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ControlHomeDbContext))]
-    [Migration("20261227100147_Automations")]
+    [Migration("20261227111157_Automations")]
     partial class Automations
     {
         /// <inheritdoc />
@@ -22,7 +22,7 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("ch")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -186,8 +186,9 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool>("AllowSafetyCritical")
-                        .HasColumnType("bit");
+                    b.Property<string>("ApprovedCommandsJson")
+                        .IsRequired()
+                        .HasColumnType("json");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2(3)");
@@ -260,8 +261,9 @@ namespace ControlHome.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<bool>("AllowSafetyCritical")
-                        .HasColumnType("bit");
+                    b.Property<string>("ApprovedCommandsJson")
+                        .IsRequired()
+                        .HasColumnType("json");
 
                     b.Property<string>("CommandsJson")
                         .IsRequired()

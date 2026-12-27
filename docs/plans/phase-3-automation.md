@@ -33,7 +33,7 @@ Nobody reviewed these before the build. Each one can be changed later.
 | Who may do what | Admins edit and switch on or off. Members run. Viewers read. | Same split as devices. |
 | PIN when saving | Every save with "allow safety-critical commands" on needs the PIN. One PIN covers one save or one run. | A later edit could point to another door. |
 | Backup | Scenes and automations are in the backup (format version 2; version 1 still imports). Safety permission is removed on import, and those automations are imported switched off. | An edited backup file must not grant it. |
-| When a safety permission ends | It ends when a device is replaced or changes class, or when a used scene gets another safety-critical command. The page then says that permission is needed. | The Admin allowed what they saw, not what it became later. |
+| What a safety permission covers | The app stores the exact commands that the Admin approved: device, command, values and device class, also those inside the scenes in use. Each command must match the list when it is sent. Scene and automation each need their own approval. | A replaced lock, a blind that becomes a garage door or an edited scene is then never covered by an old approval. |
 | Already in the wanted state | For a scene or automation, the vendor's "accepted" is enough. Safety-critical commands still wait for the device's report. | Many devices report nothing when nothing changes, and the run would stop. |
 | Import into a used home | Import still needs a home without devices. Scenes and automations left there are replaced. | They would point to devices that are gone. |
 | Phone tab bar | The profile moved to the menu. | Six tabs did not fit in Portuguese. |

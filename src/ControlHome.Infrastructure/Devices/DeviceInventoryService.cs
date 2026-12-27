@@ -2,10 +2,8 @@ using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using ControlHome.Application.Abstractions;
-using ControlHome.Application.Automations;
 using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
-using ControlHome.Application.Realtime;
 using ControlHome.Connectors.Abstractions;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
@@ -74,7 +72,6 @@ public sealed partial class DeviceInventoryService(
     {
         ArgumentNullException.ThrowIfNull(device);
         var bindings = Validate(device);
-        var withdrawn = false;
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -106,13 +103,7 @@ public sealed partial class DeviceInventoryService(
             else
             {
                 target = existing;
-                var deviceClass = target.DeviceClass;
                 UpdateVendorFields(target, device, parentId);
-                if (!string.Equals(deviceClass, target.DeviceClass, StringComparison.Ordinal))
-                {
-                    withdrawn = await WithdrawPermissionsAsync(db, [.. target.Endpoints.Select(e => e.Id)], cancellationToken).ConfigureAwait(false);
-                }
-
                 target.IsOrphaned = false;
             }
 
@@ -130,12 +121,6 @@ public sealed partial class DeviceInventoryService(
         }
 
         realtime.DevicesChanged();
-        if (withdrawn)
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<IAutomationRuntime>().ReloadAsync().ConfigureAwait(false);
-            await scope.ServiceProvider.GetRequiredService<IRealtimePublisher>().AutomationsChangedAsync(cancellationToken).ConfigureAwait(false);
-        }
     }
 
     public async Task RemoveAsync(Guid integrationId, string externalDeviceId, CancellationToken cancellationToken)
@@ -494,7 +479,7 @@ public sealed partial class DeviceInventoryService(
             if (!string.Equals(commands, CapabilityJson.Serialize(scene.GetCommands()), StringComparison.Ordinal))
             {
                 scene.CommandsJson = commands;
-                scene.AllowSafetyCritical = false;
+                scene.ApprovedCommandsJson = "[]";
                 scene.Version++;
             }
         }
@@ -505,40 +490,10 @@ public sealed partial class DeviceInventoryService(
             if (!string.Equals(definition, CapabilityJson.Serialize(automation.GetDefinition()), StringComparison.Ordinal))
             {
                 automation.DefinitionJson = definition;
-                automation.AllowSafetyCritical = false;
+                automation.ApprovedCommandsJson = "[]";
                 automation.Version++;
             }
         }
-    }
-
-    /// <summary>
-    /// A device of another class may make a harmless command safety-critical (a blind turns out to be a garage door). What an
-    /// Admin allowed before does not cover that: scenes and automations that command it lose their permission.
-    /// </summary>
-    private static async Task<bool> WithdrawPermissionsAsync(IControlHomeDb db, HashSet<Guid> endpoints, CancellationToken cancellationToken)
-    {
-        var withdrawn = false;
-        foreach (var scene in await db.Scenes.Where(s => s.AllowSafetyCritical).ToListAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (scene.GetCommands().Any(c => endpoints.Contains(c.EndpointId)))
-            {
-                scene.AllowSafetyCritical = false;
-                scene.Version++;
-                withdrawn = true;
-            }
-        }
-
-        foreach (var automation in await db.Automations.Where(a => a.AllowSafetyCritical).ToListAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (automation.GetDefinition().Actions.OfType<CommandAction>().Any(c => endpoints.Contains(c.EndpointId)))
-            {
-                automation.AllowSafetyCritical = false;
-                automation.Version++;
-                withdrawn = true;
-            }
-        }
-
-        return withdrawn;
     }
 
     private static Task<Device?> LoadGraphAsync(ControlHomeDbContext db, Guid deviceId, CancellationToken cancellationToken) =>

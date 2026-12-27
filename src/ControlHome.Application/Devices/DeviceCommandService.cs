@@ -7,6 +7,7 @@ using ControlHome.Application.Integrations;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Security;
 using ControlHome.Connectors.Abstractions;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using Microsoft.EntityFrameworkCore;
 
@@ -106,7 +107,14 @@ public sealed class DeviceCommandService(
             return AppError.Validation(ErrorCodes.CommandsUnsupported, "This device control has no such command.");
         }
 
-        var decision = SafetyPolicy.Evaluate(principal, command, target.DeviceClass);
+        var arguments = request.Arguments is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } given
+            ? given.Clone()
+            : _noArguments;
+        var decision = SafetyPolicy.Evaluate(
+            principal,
+            command,
+            target.DeviceClass,
+            new ApprovedCommand(endpointId, request.CapabilityId, command.Name, arguments, target.DeviceClass));
         if (decision == SafetyDecision.Forbidden)
         {
             return AppError.Forbidden(ErrorCodes.SafetyNotAllowed, "You are not allowed to send this command.");
@@ -117,9 +125,6 @@ public sealed class DeviceCommandService(
             .Where(a => values.ContainsKey(a.Id))
             .ToDictionary(a => a.Key, a => values[a.Id].Value, StringComparer.Ordinal);
 
-        var arguments = request.Arguments is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } given
-            ? given.Clone()
-            : _noArguments;
         ArgumentValidationResult validation;
         try
         {

@@ -541,7 +541,6 @@ public sealed class BackupService(
                 Id = record.Id,
                 Name = record.Name,
                 CommandsJson = record.Commands.GetRawText(),
-                AllowSafetyCritical = false,
                 CreatedAtUtc = record.CreatedAtUtc,
                 UpdatedAtUtc = now,
             });
@@ -556,7 +555,6 @@ public sealed class BackupService(
                 Enabled = record.Enabled && !record.AllowSafetyCritical,
                 DisabledReason = record.Enabled && record.AllowSafetyCritical ? ErrorCodes.AutomationsSafetyPermissionRequired : null,
                 DefinitionJson = record.Definition.GetRawText(),
-                AllowSafetyCritical = false,
                 CreatedAtUtc = record.CreatedAtUtc,
                 UpdatedAtUtc = now,
             });

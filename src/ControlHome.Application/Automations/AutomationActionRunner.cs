@@ -6,6 +6,7 @@ using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Application.Security;
 using ControlHome.Automation;
+using ControlHome.Domain.Automations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,11 +32,12 @@ public sealed class AutomationActionRunner(
     {
         ArgumentNullException.ThrowIfNull(context);
         context.Touching(endpointId);
+        var approved = await ApprovedAsync(context, cancellationToken).ConfigureAwait(false);
         var code = await SceneRunner.SendAsync(
             scopes,
             endpointId,
             new CommandRequest(capabilityId, command, arguments, null),
-            CommandPrincipal.System(context.AutomationName, context.AllowSafetyCritical),
+            CommandPrincipal.System(context.AutomationName, approved),
             new CommandOrigin(SceneRunner.SystemActor(context.AutomationName), context.AutomationId, context.RunId),
             cancellationToken).ConfigureAwait(false);
         return code switch
@@ -59,14 +61,32 @@ public sealed class AutomationActionRunner(
             return ActionResult.Failed(ErrorCodes.ScenesNotFound);
         }
 
-        // Both must allow it: the automation for itself, and the scene.
+        // Both approvals must hold the command: the automation's and the scene's.
+        var approved = await ApprovedAsync(context, cancellationToken).ConfigureAwait(false);
+        var inScene = scene.GetApprovedCommands();
         var results = await scenes.RunAsync(
             scene.GetCommands(),
-            CommandPrincipal.System(context.AutomationName, context.AllowSafetyCritical && scene.AllowSafetyCritical),
+            CommandPrincipal.System(context.AutomationName, [.. approved.Where(a => inScene.Any(a.Covers))]),
             new CommandOrigin(SceneRunner.SystemActor(context.AutomationName), context.AutomationId, context.RunId, sceneId),
             context.Touching,
             cancellationToken).ConfigureAwait(false);
         return results.FirstOrDefault(r => !r.Succeeded) is { } failed ? ActionResult.Failed(failed.Code ?? ErrorCodes.CommandsFailed) : ActionResult.Done;
+    }
+
+    /// <summary>What the automation may send now: read from the database, because the engine's copy may be older.</summary>
+    private async Task<IReadOnlyList<ApprovedCommand>> ApprovedAsync(ActionContext context, CancellationToken cancellationToken)
+    {
+        if (!context.AllowSafetyCritical)
+        {
+            return [];
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var rule = await scope.ServiceProvider.GetRequiredService<IControlHomeDb>().Automations
+            .AsNoTracking()
+            .SingleOrDefaultAsync(a => a.Id == context.AutomationId, cancellationToken)
+            .ConfigureAwait(false);
+        return rule?.GetApprovedCommands() ?? [];
     }
 
     public Task NotifyAsync(string message, ActionContext context, CancellationToken cancellationToken)
