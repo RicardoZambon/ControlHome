@@ -60,12 +60,22 @@ public sealed class DeviceRegistry
     private readonly ConcurrentDictionary<Guid, DeviceEntry> _devicesById = new();
     private readonly ConcurrentDictionary<(Guid IntegrationId, string Device, string Endpoint, string Capability), CapabilityEntry> _capabilities = new();
 
-    private volatile IReadOnlySet<Guid> _personDevices = new HashSet<Guid>();
+    // null: not known.
+    private volatile IReadOnlySet<Guid>? _personDevices = new HashSet<Guid>();
 
-    /// <summary>The device shows where a person is: its reports reach nobody but the <c>HomeRuntime</c>.</summary>
-    public bool IsPersonDevice(Guid deviceId) => _personDevices.Contains(deviceId);
+    /// <summary>
+    /// The device shows where a person is: its reports reach nobody but the <c>HomeRuntime</c>. While the links are not known,
+    /// every device with a presence sensor counts.
+    /// </summary>
+    public bool IsPersonDevice(Guid deviceId) =>
+        _personDevices is { } known
+            ? known.Contains(deviceId)
+            : _capabilities.Any(c => c.Value.DeviceId == deviceId && c.Key.Capability == CapabilityIds.Presence);
 
     public void SetPersonDevices(IReadOnlySet<Guid> deviceIds) => _personDevices = deviceIds;
+
+    /// <summary>The links changed and could not be read (until the next <see cref="SetPersonDevices"/>).</summary>
+    public void ForgetPersonDevices() => _personDevices = null;
 
     /// <summary>The attributes of a device that belong to this capability.</summary>
     public IReadOnlyList<int> AttributesOf(Guid deviceId, string capabilityId) =>

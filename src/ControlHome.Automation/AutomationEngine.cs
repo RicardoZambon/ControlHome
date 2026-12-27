@@ -408,7 +408,8 @@ public sealed partial class AutomationEngine : IAsyncDisposable
             var due = reading.LastChangedAtUtc + TriggerMatcher.WaitOf(trigger);
             if (due > now)
             {
-                entry.Waits[i] = new Wait(due, reading.Value, Origin.Outside);
+                // Who or what started it is not known any more, so it proves nothing.
+                entry.Waits[i] = new Wait(due, reading.Value, Origin.Forgotten);
             }
         }
     }
@@ -1034,6 +1035,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     private readonly record struct Origin(int Depth, bool Proven)
     {
         public static Origin Outside { get; } = new(0, true);
+
+        /// <summary>It began before this engine started or before it listened to this trigger.</summary>
+        public static Origin Forgotten { get; } = new(0, false);
     }
 
     /// <summary>What runs did to an endpoint lately.</summary>

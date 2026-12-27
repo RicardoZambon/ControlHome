@@ -52,6 +52,9 @@ public sealed partial class HomeRuntime(
     private readonly Dictionary<Guid, (PresenceState State, long SeenAt)> _owed = [];
     private bool _outdated;
 
+    // People may have changed outside this class (an import, a deleted account) and were not read since.
+    private bool _reload;
+
     // The silences of each device that were taken into account.
     private readonly Dictionary<Guid, int> _breaks = [];
     private IReadOnlyDictionary<Guid, (Guid? UserId, string Name, int Devices)> _linked = new Dictionary<Guid, (Guid? UserId, string Name, int Devices)>();
@@ -111,7 +114,7 @@ public sealed partial class HomeRuntime(
             _reading = HomeReading.Empty;
             _cameHome.Clear();
             _owed.Clear();
-            _outdated = false;
+            _outdated = _reload = false;
             registry.SetPersonDevices(new HashSet<Guid>());
         }
         finally
@@ -137,6 +140,7 @@ public sealed partial class HomeRuntime(
                 catch (Exception ex)
                 {
                     _outdated = true;
+                    registry.ForgetPersonDevices();
                     LogLookFailed(ex);
                 }
             }
@@ -152,22 +156,41 @@ public sealed partial class HomeRuntime(
 
     public async Task ReloadAsync()
     {
-        IReadOnlyList<(Guid UserId, string Name)> lost;
-        await _gate.WaitAsync().ConfigureAwait(false);
+        // The change itself is saved: a database error must not stop its caller. The next look tries again.
         try
         {
-            var before = _linked;
-            await CatchUpAsync(CancellationToken.None).ConfigureAwait(false);
-            lost =
-            [
-                .. _linked.Where(now => before.TryGetValue(now.Key, out var had) && had.Devices > now.Value.Devices && now.Value.UserId is not null)
-                    .Select(now => (now.Value.UserId!.Value, now.Value.Name)),
-            ];
+            IReadOnlyList<(Guid UserId, string Name)>? lost;
+            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                _reload = true;
+                lost = await CatchUpAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch
+            {
+                registry.ForgetPersonDevices();
+                throw;
+            }
+            finally
+            {
+                _gate.Release();
+                _signal.Writer.TryWrite(true);
+            }
+
+            await TellAsync(lost).ConfigureAwait(false);
         }
-        finally
+        catch (Exception ex)
         {
-            _gate.Release();
-            _signal.Writer.TryWrite(true);
+            LogLookFailed(ex);
+        }
+    }
+
+    /// <summary>After a reload: who lost a device, and that people changed.</summary>
+    private async Task TellAsync(IReadOnlyList<(Guid UserId, string Name)>? lost)
+    {
+        if (lost is null)
+        {
+            return;
         }
 
         foreach (var (userId, name) in lost)
@@ -202,12 +225,13 @@ public sealed partial class HomeRuntime(
     /// <summary>Looks at every person's devices now.</summary>
     internal async Task LookAsync(CancellationToken cancellationToken)
     {
+        IReadOnlyList<(Guid UserId, string Name)>? lost = null;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (_outdated)
+            if (_outdated || _reload)
             {
-                await CatchUpAsync(cancellationToken).ConfigureAwait(false);
+                lost = await CatchUpAsync(cancellationToken).ConfigureAwait(false);
             }
 
             var now = clock.Time.GetUtcNow();
@@ -247,6 +271,8 @@ public sealed partial class HomeRuntime(
         {
             _gate.Release();
         }
+
+        await TellAsync(lost).ConfigureAwait(false);
     }
 
     /// <summary>The devices say something new: it replaces a choice by hand.</summary>
@@ -298,14 +324,23 @@ public sealed partial class HomeRuntime(
     }
 
     /// <summary>Reads the home again. A change that was saved but could not be read back then starts its automations now.</summary>
-    private async Task CatchUpAsync(CancellationToken cancellationToken)
+    /// <returns>Accounts whose person lost a device; <c>null</c> when no reload was asked for.</returns>
+    private async Task<IReadOnlyList<(Guid UserId, string Name)>?> CatchUpAsync(CancellationToken cancellationToken)
     {
-        var (before, missed) = (_reading, _outdated);
+        var (before, linked, missed, reload) = (_reading, _linked, _outdated, _reload);
         var after = await LoadAsync(cancellationToken).ConfigureAwait(false);
         if (missed)
         {
             Announce(before, after);
         }
+
+        return !reload
+            ? null
+            :
+            [
+                .. _linked.Where(now => linked.TryGetValue(now.Key, out var had) && had.Devices > now.Value.Devices && now.Value.UserId is not null)
+                    .Select(now => (now.Value.UserId!.Value, now.Value.Name)),
+            ];
     }
 
     /// <summary>Reads the mode and the people. Who keeps the same devices keeps their waiting time.</summary>
@@ -319,7 +354,7 @@ public sealed partial class HomeRuntime(
         registry.SetPersonDevices(await PersonDevices.LoadAsync(db, cancellationToken).ConfigureAwait(false));
 
         _linked = people.ToDictionary(p => p.Id, p => (p.UserId, p.Name, p.Trackers.Count));
-        _outdated = false;
+        _outdated = _reload = false;
         var known = _people.ToDictionary(p => p.Id);
         _people =
         [

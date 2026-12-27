@@ -55,7 +55,11 @@ An Admin still controls the server and its devices. So these ways remain: a phon
 
 **By hand and by device.** A choice by hand holds until the devices report something *new*. Example: somebody chooses "away" while the phone is still at home. The phone then leaves (nothing changes) and comes back: now they are at home.
 
+If the database fails while the links between people and devices are read, every presence sensor counts as somebody's phone until they are read again. The app tries every 30 seconds.
+
 ## Presence and safety-critical commands
+
+The same holds for a control on which an Admin turned on "Ask for the safety PIN".
 
 | What starts the run | May it unlock, open or disarm? |
 |---|---|
@@ -65,6 +69,7 @@ An Admin still controls the server and its devices. So these ways remain: a phon
 | "Somebody" arrives, or "anybody is home" as a condition | No. The Admin must name the person, because the household grows when somebody starts to share |
 | Any trigger, with a condition on a state set by hand | No |
 | Any trigger, with a condition on a person whose devices are silent | No. The state counts as unknown, so the condition is not met |
+| A wait ("the light is on for 1 minute") that goes on after the app restarted or the trigger changed | No. Nobody knows any more what began it |
 | A run that itself started in one of these ways ("Ana arrives, by hand" switches on a light, and the light starts the next one) | No. The mark passes on for as long as a change counts as caused by a run: 30 seconds, also over the mode |
 
 Without this, a Viewer could press "I am home" from anywhere and open the door. The mode is excluded because every Member may set it. The run then says that no device proved the start.

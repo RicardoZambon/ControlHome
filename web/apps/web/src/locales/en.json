@@ -782,7 +782,7 @@
       "step_failed": "This step failed unexpectedly.",
       "person_device": "This device belongs to a person, so its values are hidden. Use the person instead.",
       "person_not_shared": "This person doesn't share where they are.",
-      "not_proven": "An admin allowed this, but it started from the home mode, from presence set by hand, or from a person whose phone is silent. Nothing is unlocked or opened that way.",
+      "not_proven": "An admin allowed this, but it started from the home mode, from presence set by hand, from a person whose phone is silent, or from a wait that began before the app restarted or this automation changed. Nothing is unlocked or opened that way.",
       "mode_not_safety_critical": "The home mode never helps to unlock or open anything. Use something else or remove the critical action.",
       "person_required": "With an action that unlocks or opens something, choose a person. The household can change without you."
     },

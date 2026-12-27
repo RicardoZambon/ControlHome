@@ -178,6 +178,25 @@ public sealed partial class AutomationEngineTests : IAsyncDisposable
         await RunAsync(0);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_wait_from_before_a_restart_opens_nothing(bool restarted)
+    {
+        // What started it is not known any more: it may have been somebody's "I am home" by hand.
+        _states.Set(_door, StateValue.Bool(restarted), _time.GetUtcNow());
+        await StartAsync(Make([DoorOpens with { ForSeconds = 60 }], [new NotifyAction("open")]) with { AllowSafetyCritical = true });
+        if (!restarted)
+        {
+            Change(_door, StateValue.True);
+        }
+
+        await AdvanceAsync(TimeSpan.FromSeconds(61));
+        await RunAsync(0);
+        var context = _actions.Calls.ShouldHaveSingleItem().Context;
+        (context.AllowSafetyCritical, context.Unproven).ShouldBe((!restarted, restarted));
+    }
+
     [Fact]
     public async Task A_wait_that_ended_while_the_app_was_down_is_not_replayed()
     {
