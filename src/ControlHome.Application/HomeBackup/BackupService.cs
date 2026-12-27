@@ -11,6 +11,7 @@ using ControlHome.Application.Files;
 using ControlHome.Application.Floors;
 using ControlHome.Application.Identity;
 using ControlHome.Application.Integrations;
+using ControlHome.Application.Notifications;
 using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
@@ -51,6 +52,7 @@ public sealed class BackupService(
     IAuditLog auditLog,
     IAutomationRuntime automations,
     IHomeRuntime homeRuntime,
+    NotificationSender notifications,
     TimeProvider timeProvider)
 {
     public const int SchemaVersion = 3;
@@ -299,9 +301,10 @@ public sealed class BackupService(
         }
 
         var parsed = backup;
+        var linked = new List<(Guid UserId, string Name)>();
         var result = await exclusive.RunAsync(
             LockName,
-            token => ImportInTransactionAsync(parsed, secrets, token),
+            token => ImportInTransactionAsync(parsed, secrets, linked, token),
             async token => parsed.Floors.Count > 0
                 ? await db.Floors.AnyAsync(token)
                 : parsed.Integrations.Count > 0 && await db.Integrations.AnyAsync(token),
@@ -321,14 +324,21 @@ public sealed class BackupService(
         await automations.ReloadAsync();
         await publisher.DevicesChangedAsync(cancellationToken);
         await publisher.AutomationsChangedAsync(cancellationToken);
+        foreach (var (userId, name) in linked)
+        {
+            await notifications.SendToAsync([userId], new NotificationDraft(name, Code: NotificationCodes.PersonDevicesChanged), CancellationToken.None);
+        }
+
         return result.Value with { SecretsRestored = secrets.Count > 0 };
     }
 
     private async Task<Result<BackupImportResultDto>> ImportInTransactionAsync(
         ParsedBackup backup,
         IReadOnlyDictionary<Guid, IntegrationSecrets> secrets,
+        List<(Guid UserId, string Name)> linked,
         CancellationToken cancellationToken)
     {
+        linked.Clear(); // A retry starts over.
         if (await db.Floors.AnyAsync(cancellationToken)
             || await db.Integrations.AnyAsync(cancellationToken)
             || await db.Devices.AnyAsync(cancellationToken))
@@ -545,7 +555,12 @@ public sealed class BackupService(
             usersCreated++;
         }
 
-        // Who is here already keeps their own card.
+        // Who is here already keeps their own card, and automations use that one.
+        var renamed = new Dictionary<Guid, Guid>();
+        var trackers = backup.Endpoints
+            .Where(e => e.Capabilities.Any(c => c is { CapabilityId: CapabilityIds.Presence, Retired: false }))
+            .Select(e => e.Id)
+            .ToHashSet();
         var usedAccounts = (await db.People.Select(p => p.UserId).ToListAsync(cancellationToken)).ToHashSet();
         var knownPeople = (await db.People.Select(p => p.Id).ToListAsync(cancellationToken)).ToHashSet();
         foreach (var record in backup.People)
@@ -567,6 +582,7 @@ public sealed class BackupService(
 
                 if (!usedAccounts.Add(account))
                 {
+                    renamed[record.Id] = await db.People.Where(p => p.UserId == account).Select(p => p.Id).SingleAsync(cancellationToken);
                     await RelinkAsync(p => p.UserId == account, record);
                     continue;
                 }
@@ -579,8 +595,9 @@ public sealed class BackupService(
                 UserId = account,
                 AwayAfterMinutes = record.AwayAfterMinutes,
                 CreatedAtUtc = record.CreatedAtUtc,
-                Trackers = [.. record.Devices.Where(endpointIds.Contains).Select(e => new PersonTracker { PersonId = record.Id, EndpointId = e })],
+                Trackers = [.. record.Devices.Where(trackers.Contains).Select(e => new PersonTracker { PersonId = record.Id, EndpointId = e })],
             });
+            Tell(account, record);
         }
 
         // Their devices are back: without the link everybody would see where they are.
@@ -588,7 +605,16 @@ public sealed class BackupService(
         {
             if (await db.People.Include(p => p.Trackers).SingleOrDefaultAsync(whose, cancellationToken) is { Trackers.Count: 0 } person)
             {
-                person.Trackers.AddRange(record.Devices.Where(endpointIds.Contains).Select(e => new PersonTracker { PersonId = person.Id, EndpointId = e }));
+                person.Trackers.AddRange(record.Devices.Where(trackers.Contains).Select(e => new PersonTracker { PersonId = person.Id, EndpointId = e }));
+                Tell(person.UserId, record);
+            }
+        }
+
+        void Tell(Guid? userId, PersonRecord record)
+        {
+            if (userId is { } id && record.Devices.Any(trackers.Contains))
+            {
+                linked.Add((id, record.Name));
             }
         }
 
@@ -616,7 +642,9 @@ public sealed class BackupService(
                 Name = record.Name,
                 Enabled = record.Enabled && !record.AllowSafetyCritical,
                 DisabledReason = record.Enabled && record.AllowSafetyCritical ? ErrorCodes.AutomationsSafetyPermissionRequired : null,
-                DefinitionJson = record.Definition.GetRawText(),
+                DefinitionJson = renamed.Count == 0
+                    ? record.Definition.GetRawText()
+                    : CapabilityJson.Serialize(AutomationReferences.Remap(CapabilityJson.Deserialize<AutomationDefinition>(record.Definition.GetRawText())!, renamed)),
                 CreatedAtUtc = record.CreatedAtUtc,
                 UpdatedAtUtc = now,
             });

@@ -38,10 +38,10 @@ person included.
 
 **An Admin** adds and deletes people and picks their devices. The person gets a notification when their devices change or when they are removed. An Admin can switch sharing or tracking off for somebody, never on. Only the person can unlink a device from their card. Until then an Admin cannot remove it, delete the card or replace the device: each of these would show where the person is. The account of a person is chosen once and stays. When the account is deleted, the person goes with it, so a private person never turns into one that the Admin manages.
 
-**The device behind a person.** Today everybody can open the page of a phone and read "present". So a device that is linked to a person shows no values, no availability and no history to anybody. No new history is recorded while it is linked. Automations cannot use its values directly; they use the person.
+**The device behind a person.** Today everybody can open the page of a phone and read "present". So a device that is linked to a person shows no values, no availability and no history to anybody. Runs of automations that show a value of it, from before it was linked, are hidden too. No new history is recorded while it is linked. Automations cannot use its values directly; they use the person.
 
 **Limits we state openly.** The owner of the server can read the database. A light that an automation switches on is visible to all. A notification that somebody already received stays with them. When a device is
-no longer linked to a person, its values and its older history are visible again.
+no longer linked to a person, its values, its older history and those older runs are visible again.
 
 An Admin still controls the server and its devices. So these ways remain: a phone that was never linked is a device like any other, and an Admin can link it to a person without an account. The same phone seen through a second integration is a second device. Deleting the account, or deleting the integration and adding it again, ends the link. The audit log names the automation that sent a command or changed the mode, and Admins can read it.
 
@@ -50,6 +50,7 @@ An Admin still controls the server and its devices. So these ways remain: a phon
 - **Home** counts at once, as soon as one device reports it.
 - **Away** counts only when *every* device of the person has reported "not present" without a break for the person's waiting time: 10 minutes, adjustable from 1 to 60.
 - A device that is offline or unknown stops the wait. After that, and after a start of the app, its old value does not count until it reports again. The person keeps the last state and the page says that it is not confirmed.
+- The wait is measured in elapsed time. A correction of the clock neither ends nor extends it.
 - A restart starts the wait again. It never reports an arrival or a departure by itself.
 
 **By hand and by device.** A choice by hand holds until the devices report something *new*. Example: somebody chooses "away" while the phone is still at home. The phone then leaves (nothing changes) and comes back: now they are at home.
@@ -63,8 +64,12 @@ An Admin still controls the server and its devices. So these ways remain: a phon
 | The home mode changes, or the mode is a condition | No. Saving such an automation is refused |
 | "Somebody" arrives, or "anybody is home" as a condition | No. The Admin must name the person, because the household grows when somebody starts to share |
 | Any trigger, with a condition on a state set by hand | No |
+| Any trigger, with a condition on a person whose devices are silent | No. The state counts as unknown, so the condition is not met |
+| A run that itself started in one of these ways ("Ana arrives, by hand" switches on a light, and the light starts the next one) | No. The mark passes on for as long as a change counts as caused by a run: 30 seconds, also over the mode |
 
-Without this, a Viewer could press "I am home" from anywhere and open the door. The mode is excluded because every Member may set it.
+Without this, a Viewer could press "I am home" from anywhere and open the door. The mode is excluded because every Member may set it. The run then says that no device proved the start.
+
+Two limits remain. A light that such a run switched on is a normal light 30 seconds later. And a condition on the light itself ("only if the light is on") does not know who switched it on. So approve only automations whose triggers and conditions you trust.
 
 Changing the devices of a person changes who can open the door. So it needs the Admin's PIN when an approved automation uses presence. A device that belongs to a person cannot be replaced.
 
@@ -94,7 +99,7 @@ Without a person, `presence` means the household: "arrives" is the first one who
 
 ## Backup
 
-People come back with their devices, but always private. A file cannot share somebody. The current state, the mode and notifications are not part of a backup.
+People come back with their devices, but always private. A file cannot share somebody. Somebody who already has a card in the new home keeps it: the devices are linked to it, the automations use it, and the person gets a notification. The current state, the mode and notifications are not part of a backup.
 
 ## Decisions
 
@@ -107,6 +112,7 @@ People come back with their devices, but always private. A file cannot share som
 | Which movements start an automation? | Only one that a device was seen making: from away to home, or back | A first value, a restart or a new link is not a movement |
 | Who is told about a movement? | Only pages of accounts that may see the person | Even an empty message would say that somebody moved |
 | When is a notification read? | When its page shows it | No extra button to press |
+| What does "delete read ones" delete? | Those that were read before the page was opened | The new ones may not have been looked at yet |
 | Hide the tracker per user or for all? | For all | One rule in one place, no live update can reach the wrong page |
 
 ## Steps

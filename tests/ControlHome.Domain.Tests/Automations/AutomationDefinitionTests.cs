@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
+using ControlHome.Domain.Homes;
 
 namespace ControlHome.Domain.Tests.Automations;
 
@@ -61,5 +62,16 @@ public class AutomationDefinitionTests
 
         AutomationReferences.Remap([new SceneCommand(_old, "onOff", "on")], new Dictionary<Guid, Guid> { [_old] = _new })
             .Single().EndpointId.ShouldBe(_new);
+    }
+
+    [Fact]
+    public void Moves_every_reference_to_a_person()
+    {
+        var definition = new AutomationDefinition(
+            [new PresenceTrigger(PresenceEvent.Arrives, _old), new PresenceTrigger(PresenceEvent.Leaves)],
+            new AnyCondition([new NotCondition(new PresenceCondition(PresenceState.Home, _old)), new PresenceCondition(PresenceState.Away, _other)]),
+            []);
+        var moved = AutomationReferences.Remap(definition, new Dictionary<Guid, Guid> { [_old] = _new });
+        CapabilityJson.Serialize(moved).ShouldBe(CapabilityJson.Serialize(definition).Replace(_old.ToString(), _new.ToString(), StringComparison.Ordinal));
     }
 }

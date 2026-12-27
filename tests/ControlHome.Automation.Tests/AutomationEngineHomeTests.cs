@@ -1,4 +1,5 @@
 using ControlHome.Domain.Automations;
+using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Homes;
 
 namespace ControlHome.Automation.Tests;
@@ -146,6 +147,96 @@ public sealed partial class AutomationEngineTests
         _store.Runs[^1].Code.ShouldBe(AutomationCodes.LoopDetected);
     }
 
+    [Theory]
+    [InlineData("by hand")]
+    [InlineData("mode")]
+    [InlineData("mode condition")]
+    [InlineData("unconfirmed")]
+    [InlineData("device")]
+    public async Task An_approval_does_not_count_when_something_unproven_started_the_chain(string start)
+    {
+        People((_ana, PresenceState.Away));
+        await StartAsync(
+            Make([start.StartsWith("mode", StringComparison.Ordinal) ? new ModeTrigger(HomeMode.Night) : _anaArrives], [LampOn], Condition()),
+            Make([new StateTrigger(_lamp.EndpointId, _lamp.CapabilityId, _lamp.Attribute)], [new NotifyAction("open")]) with { AllowSafetyCritical = true });
+        if (start.StartsWith("mode", StringComparison.Ordinal))
+        {
+            SetMode(HomeMode.Night);
+        }
+        else
+        {
+            Move(_ana, PresenceState.Home, byHand: start == "by hand", unconfirmed: start == "unconfirmed");
+        }
+
+        await RunAsync(0);
+        await SettleAsync();
+        Change(_lamp, StateValue.True);
+        await RunAsync(1);
+        var opens = _actions.Calls.Single(c => c.What == "open").Context;
+        (opens.AllowSafetyCritical, opens.Unproven).ShouldBe(start == "device" ? (true, false) : (false, true));
+
+        // Later the lamp is a lamp again, whoever switches it.
+        _time.Advance(AutomationEngine.CauseWindow + TimeSpan.FromSeconds(1));
+        await SettleAsync();
+        Change(_lamp, StateValue.False);
+        await RunAsync(2);
+        _actions.Calls.Last().Context.AllowSafetyCritical.ShouldBeTrue();
+
+        AutomationCondition? Condition() => start switch
+        {
+            "mode condition" => new ModeCondition(HomeMode.Night),
+            "unconfirmed" => new PresenceCondition(PresenceState.Home, _ana),
+            _ => null,
+        };
+    }
+
+    [Fact]
+    public async Task An_unproven_chain_stays_unproven_over_the_mode_a_wait_and_another_run()
+    {
+        // Ana (by hand) → mode → lamp → (after a minute) the approved one. A proven run touches the lamp too.
+        People((_ana, PresenceState.Away));
+        await StartAsync(
+            Make([_anaArrives], [new ModeAction(HomeMode.Night)]),
+            Make([new ModeTrigger(HomeMode.Night)], [LampOn]),
+            Make([DoorOpens], [LampOn]),
+            Make([new StateTrigger(_lamp.EndpointId, _lamp.CapabilityId, _lamp.Attribute, To: StateValue.True, ForSeconds: 60)], [new NotifyAction("open")]) with { AllowSafetyCritical = true });
+        Move(_ana, PresenceState.Home, byHand: true);
+        await RunAsync(0);
+        await SettleAsync();
+        SetMode(HomeMode.Night);
+        await RunAsync(1);
+        await ToggleDoorAsync();
+        await RunAsync(2);
+        await SettleAsync();
+        Change(_lamp, StateValue.True);
+        await SettleAsync();
+        _time.Advance(TimeSpan.FromSeconds(61));
+        await RunAsync(3);
+        _actions.Calls.Single(c => c.What == "open").Context.AllowSafetyCritical.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Before_an_approved_command_unconfirmed_presence_is_unknown()
+    {
+        var home = new PresenceCondition(PresenceState.Home, _ana);
+        _states.Home = _states.Home with { People = [new PersonReading(_ana, PresenceState.Home, ByHand: false, Unconfirmed: true)] };
+        await StartAsync(
+            Make([DoorOpens], [new NotifyAction("light")], home),
+            Make([DoorOpens], [new NotifyAction("open")], home) with { AllowSafetyCritical = true },
+            Make([DoorOpens], [new NotifyAction("open")], new NotCondition(new PresenceCondition(PresenceState.Away, _ana))) with { AllowSafetyCritical = true });
+        await ToggleDoorAsync();
+        await RunAsync(2);
+        await SettleAsync();
+        _actions.Names.ShouldBe(["light"]);
+        _store.Runs.Count(r => r.Status == AutomationRunStatuses.ConditionsNotMet).ShouldBe(2);
+
+        People((_ana, PresenceState.Home));
+        await ToggleDoorAsync();
+        await RunAsync(5);
+        await SettleAsync();
+        _actions.Names.Count(n => n == "open").ShouldBe(2);
+    }
+
     private void SetMode(HomeMode mode)
     {
         _states.Home = _states.Home with { Mode = mode };
@@ -155,10 +246,10 @@ public sealed partial class AutomationEngineTests
     private void People(params (Guid Id, PresenceState State)[] people) =>
         _states.Home = _states.Home with { People = [.. people.Select(p => new PersonReading(p.Id, p.State, false))] };
 
-    private void Move(Guid person, PresenceState state, bool byHand = false)
+    private void Move(Guid person, PresenceState state, bool byHand = false, bool unconfirmed = false)
     {
         var before = _states.Home;
-        var after = before with { People = [.. before.People.Select(p => p.Id == person ? p with { State = state, ByHand = byHand } : p)] };
+        var after = before with { People = [.. before.People.Select(p => p.Id == person ? p with { State = state, ByHand = byHand, Unconfirmed = unconfirmed } : p)] };
         _states.Home = after;
         _engine.OnHomeChange(new PresenceChange(person, before, after));
     }

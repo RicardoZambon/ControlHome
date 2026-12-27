@@ -36,7 +36,7 @@ public sealed record PresenceVerdict(PresenceState State, bool Witnessed);
 public sealed class PresenceWatch
 {
     private readonly Dictionary<Guid, bool> _last = [];
-    private DateTimeOffset? _awaySince;
+    private long? _awaySince;
     private bool _left;
 
     /// <summary>The device was silent since the last look: what it says next may be old news, and the wait starts again.</summary>
@@ -48,9 +48,10 @@ public sealed class PresenceWatch
 
     /// <summary>The state the devices agree on now, or <c>null</c> while nobody can tell.</summary>
     /// <param name="devices">Each device: present, not present, or <c>null</c> when it is silent or offline.</param>
-    public PresenceVerdict? Next(IReadOnlyDictionary<Guid, bool?> devices, DateTimeOffset now, TimeSpan awayAfter)
+    public PresenceVerdict? Next(IReadOnlyDictionary<Guid, bool?> devices, TimeProvider time, TimeSpan awayAfter)
     {
         ArgumentNullException.ThrowIfNull(devices);
+        ArgumentNullException.ThrowIfNull(time);
         var arrived = false;
         foreach (var (device, reading) in devices)
         {
@@ -82,11 +83,8 @@ public sealed class PresenceWatch
             return new PresenceVerdict(PresenceState.Home, arrived);
         }
 
-        if (_awaySince is null || _awaySince > now)
-        {
-            _awaySince = now;
-        }
-
-        return now - _awaySince >= awayAfter ? new PresenceVerdict(PresenceState.Away, _left) : null;
+        // Elapsed time, not the time of day: a corrected clock must not end the wait.
+        _awaySince ??= time.GetTimestamp();
+        return time.GetElapsedTime(_awaySince.Value) >= awayAfter ? new PresenceVerdict(PresenceState.Away, _left) : null;
     }
 }

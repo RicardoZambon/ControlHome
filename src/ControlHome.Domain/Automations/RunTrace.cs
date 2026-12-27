@@ -36,6 +36,17 @@ public sealed record RunTrace(TriggerTrace Trigger, ConditionTrace? Condition, I
     [JsonIgnore]
     public bool UsesPresence => Trigger.People is not null || Uses(Condition);
 
+    /// <summary>The endpoints whose values it shows.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Guid> Shows =>
+        [.. (Trigger is { EndpointId: { } id, Value: not null } ? [id] : Enumerable.Empty<Guid>()).Concat(ShownBy(Condition)).Distinct()];
+
+    private static IEnumerable<Guid> ShownBy(ConditionTrace? condition) =>
+        condition is null
+            ? []
+            : (condition is { EndpointId: { } id, Actual: not null } ? [id] : Enumerable.Empty<Guid>())
+                .Concat((condition.Children ?? []).SelectMany(ShownBy));
+
     private static IEnumerable<Guid> Of(ConditionTrace? condition) =>
         condition is null ? [] : (condition.People ?? []).Concat((condition.Children ?? []).SelectMany(Of));
 

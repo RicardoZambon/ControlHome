@@ -14,6 +14,8 @@ using ControlHome.Application.Devices;
 using ControlHome.Application.HomeBackup;
 using ControlHome.Application.Floors;
 using ControlHome.Application.Integrations;
+using ControlHome.Application.Notifications;
+using ControlHome.Application.People;
 using ControlHome.Application.Placements;
 using ControlHome.Application.Users;
 using ControlHome.Domain.Automations;
@@ -141,6 +143,54 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         people.Select(p => (p.Name, p.UserId is not null, p.AwayAfterMinutes, p.Tracked, p.Shared, p.State, p.Trackers.Count))
             .ShouldBe([("Ana", true, 7, false, false, PresenceState.Unknown, 1), ("Bia", false, 7, false, false, PresenceState.Unknown, 0)]);
         (await fresh.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Count(d => d.BelongsToPerson).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Automations_follow_a_person_who_has_a_new_card()
+    {
+        var (admin, _, _) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin, config: """{"preset":"phones"}""");
+        var phone = MainEndpoint((await WaitForDevicesAsync(admin, 2))[0]).Id;
+        var old = await AddMeAsync(admin, phone);
+        using (var saved = await admin.PutAsJsonAsync($"/api/people/{old}/sharing", new SetPersonSharingRequest(true, true), Ct))
+        {
+            await saved.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var definition = new AutomationDefinition(
+            [new PresenceTrigger(PresenceEvent.Arrives, old)],
+            new NotCondition(new PresenceCondition(PresenceState.Away, old)),
+            [new NotifyAction("x")]);
+        using (var saved = await admin.PostAsJsonAsync("/api/automations", new SaveAutomationRequest("Welcome", true, definition, false, null), Ct))
+        {
+            await saved.ShouldHaveStatusAsync(HttpStatusCode.Created);
+        }
+
+        using var export = await admin.GetAsync("/api/backup/export", Ct);
+        var archive = await export.Content.ReadAsByteArrayAsync(Ct);
+        await Factory.ResetAppAsync(Ct);
+        using var fresh = await Factory.CompleteSetupAsync(cancellationToken: Ct);
+        var now = await AddMeAsync(fresh);
+        using (var imported = await ImportAsync(fresh, archive, null))
+        {
+            await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var automation = (await fresh.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!.ShouldHaveSingleItem();
+        automation.Definition.Triggers.ShouldHaveSingleItem().ShouldBe(new PresenceTrigger(PresenceEvent.Arrives, now));
+        AutomationReferences.Flatten(automation.Definition.Condition).OfType<PresenceCondition>().ShouldHaveSingleItem().PersonId.ShouldBe(now);
+
+        // The phone is linked again, and its person is told.
+        (await fresh.GetFromJsonAsync<PersonDto[]>("/api/people", Ct))!.ShouldHaveSingleItem().EndpointIds.ShouldBe([phone]);
+        (await fresh.GetFromJsonAsync<NotificationDto[]>("/api/notifications", Ct))!.ShouldContain(n => n.Code == NotificationCodes.PersonDevicesChanged);
+
+        static async Task<Guid> AddMeAsync(HttpClient client, params Guid[] phones)
+        {
+            var me = (await client.GetFromJsonAsync<UserDto[]>("/api/users", Ct))!.Single(u => u.UserName == "admin").Id;
+            using var added = await client.PostAsJsonAsync("/api/people", new CreatePersonRequest("Ana", me, phones, 10), Ct);
+            await added.ShouldHaveStatusAsync(HttpStatusCode.Created);
+            return (await added.Content.ReadFromJsonAsync<PersonDto>(Ct))!.Id;
+        }
     }
 
     [Fact]

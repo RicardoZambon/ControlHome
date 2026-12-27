@@ -44,7 +44,7 @@ public sealed class AutomationActionRunner(
         {
             null => ActionResult.Done,
             SceneRunner.ErrorSuperseded => new ActionResult(true, code),
-            _ => ActionResult.Failed(code),
+            _ => ActionResult.Failed(Reason(code, context)),
         };
     }
 
@@ -70,8 +70,12 @@ public sealed class AutomationActionRunner(
             new CommandOrigin(SceneRunner.SystemActor(context.AutomationName), context.AutomationId, context.RunId, sceneId),
             context.Touching,
             cancellationToken).ConfigureAwait(false);
-        return results.FirstOrDefault(r => !r.Succeeded) is { } failed ? ActionResult.Failed(failed.Code ?? ErrorCodes.CommandsFailed) : ActionResult.Done;
+        return results.FirstOrDefault(r => !r.Succeeded) is { } failed ? ActionResult.Failed(Reason(failed.Code ?? ErrorCodes.CommandsFailed, context)) : ActionResult.Done;
     }
+
+    /// <summary>An Admin did allow it, so "not allowed" would send people looking in the wrong place.</summary>
+    private static string Reason(string code, ActionContext context) =>
+        context.Unproven && code == ErrorCodes.SafetyNotAllowed ? ErrorCodes.AutomationsNotProven : code;
 
     /// <summary>What the automation may send now: read from the database, because the engine's copy may be older.</summary>
     private async Task<IReadOnlyList<ApprovedCommand>> ApprovedAsync(ActionContext context, CancellationToken cancellationToken)

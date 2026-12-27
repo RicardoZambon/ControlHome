@@ -38,7 +38,8 @@ public sealed record AttributeChange(
 
 /// <summary>Where somebody is who shares it.</summary>
 /// <param name="ByHand">Chosen on a page, not reported by a device.</param>
-public sealed record PersonReading(Guid Id, PresenceState State, bool ByHand);
+/// <param name="Unconfirmed">Reported by devices that are silent now, so it may be old.</param>
+public sealed record PersonReading(Guid Id, PresenceState State, bool ByHand, bool Unconfirmed = false);
 
 /// <summary>The home's mode and everybody who shares where they are.</summary>
 public sealed record HomeReading(HomeMode Mode, IReadOnlyList<PersonReading> People)
@@ -55,6 +56,13 @@ public sealed record HomeReading(HomeMode Mode, IReadOnlyList<PersonReading> Peo
 
     /// <summary>One of those states was chosen on a page.</summary>
     public bool IsByHand(Guid? personId) => People.Any(p => p.ByHand && (personId is null || p.Id == personId));
+
+    /// <summary>A device that can be heard now reports each of those states.</summary>
+    public bool IsProven(Guid? personId) => !People.Any(p => (p.ByHand || p.Unconfirmed) && (personId is null || p.Id == personId));
+
+    /// <summary>The same home, where a state is unknown when the devices that reported it are silent now.</summary>
+    public HomeReading Confirmed() =>
+        this with { People = [.. People.Select(p => p is { Unconfirmed: true, ByHand: false } ? p with { State = PresenceState.Unknown } : p)] };
 }
 
 /// <summary>Something that happened to the home itself.</summary>
@@ -77,6 +85,7 @@ public interface IStateReader
 /// <summary>Who sends a command, for the safety policy and the audit log.</summary>
 /// <param name="AllowSafetyCritical">An Admin allowed it (and, for a manual run, the person gave their PIN).</param>
 /// <param name="Touching">Call with an endpoint right before it gets a command, so its next change counts as caused by the run.</param>
+/// <param name="Unproven">An Admin allowed it, but the home's mode or presence that no device proves had a part in it.</param>
 /// <param name="LookedAt">The people the run looked at; <c>null</c> when it did not use presence. Only who may see them gets its messages.</param>
 public sealed record ActionContext(
     Guid AutomationId,
@@ -84,7 +93,8 @@ public sealed record ActionContext(
     Guid RunId,
     bool AllowSafetyCritical,
     Action<Guid> Touching,
-    IReadOnlyList<Guid>? LookedAt = null);
+    IReadOnlyList<Guid>? LookedAt = null,
+    bool Unproven = false);
 
 /// <summary>How a step ended.</summary>
 /// <param name="Code">An error code when it failed.</param>

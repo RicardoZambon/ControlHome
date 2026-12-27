@@ -782,6 +782,7 @@
       "step_failed": "Esta etapa falhou de forma inesperada.",
       "person_device": "Este dispositivo pertence a uma pessoa, então os valores dele ficam ocultos. Use a pessoa.",
       "person_not_shared": "Esta pessoa não compartilha onde está.",
+      "not_proven": "Um administrador permitiu isto, mas a execução veio do modo da casa, de uma presença informada à mão ou de uma pessoa cujo celular está sem resposta. Assim nada é destrancado nem aberto.",
       "mode_not_safety_critical": "O modo da casa nunca ajuda a destrancar ou abrir algo. Use outra coisa ou remova a ação crítica.",
       "person_required": "Com uma ação que destranca ou abre algo, escolha uma pessoa. Quem conta como casa pode mudar sem você."
     },

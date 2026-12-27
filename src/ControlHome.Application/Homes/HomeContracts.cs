@@ -24,6 +24,14 @@ public sealed record HomeDto(
 
 public sealed record SetHomeModeRequest(HomeMode Mode);
 
+public sealed class SetHomeModeRequestValidator : AbstractValidator<SetHomeModeRequest>
+{
+    public SetHomeModeRequestValidator()
+    {
+        RuleFor(x => x.Mode).IsInEnum();
+    }
+}
+
 /// <summary>Changes the home's settings (Admin only).</summary>
 public sealed record UpdateHomeRequest(
     string Name,

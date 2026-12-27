@@ -49,7 +49,7 @@ public sealed partial class HomeRuntime(
     private volatile IReadOnlyList<Followed> _people = [];
 
     // Seen movements that are not saved yet.
-    private readonly Dictionary<Guid, (PresenceState State, DateTimeOffset SeenAt)> _owed = [];
+    private readonly Dictionary<Guid, (PresenceState State, long SeenAt)> _owed = [];
     private bool _outdated;
 
     // The silences of each device that were taken into account.
@@ -60,7 +60,14 @@ public sealed partial class HomeRuntime(
     private Task _loop = Task.CompletedTask;
 
     /// <summary>What automations see.</summary>
-    public HomeReading Reading => _reading;
+    public HomeReading Reading
+    {
+        get
+        {
+            var reading = _reading;
+            return reading with { People = [.. reading.People.Select(p => p with { Unconfirmed = !p.ByHand && !IsConfirmed(p.Id) })] };
+        }
+    }
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -150,7 +157,7 @@ public sealed partial class HomeRuntime(
         try
         {
             var before = _linked;
-            await LoadAsync(CancellationToken.None).ConfigureAwait(false);
+            await CatchUpAsync(CancellationToken.None).ConfigureAwait(false);
             lost =
             [
                 .. _linked.Where(now => before.TryGetValue(now.Key, out var had) && had.Devices > now.Value.Devices && now.Value.UserId is not null)
@@ -174,9 +181,12 @@ public sealed partial class HomeRuntime(
         await publisher.PeopleChangedAsync([.. accounts.Select(a => a.Id)], CancellationToken.None).ConfigureAwait(false);
     }
 
-    public bool IsUnconfirmed(Guid personId) =>
+    public bool IsUnconfirmed(Guid personId) => _people.Any(p => p.Id == personId) && !IsConfirmed(personId);
+
+    /// <summary>Their devices can be heard now. While a waiting time runs, the state from before still counts.</summary>
+    private bool IsConfirmed(Guid personId) =>
         _people.FirstOrDefault(p => p.Id == personId) is { } person
-        && PresenceRules.Observe([.. person.Devices.Select(d => Read(d, out _))]) == PresenceState.Unknown;
+        && PresenceRules.Observe([.. person.Devices.Select(d => Read(d, out _))]) != PresenceState.Unknown;
 
     /// <summary>A device of a person reported something.</summary>
     internal void OnReport(Guid endpointId, bool present)
@@ -197,7 +207,7 @@ public sealed partial class HomeRuntime(
         {
             if (_outdated)
             {
-                await LoadAsync(cancellationToken).ConfigureAwait(false);
+                await CatchUpAsync(cancellationToken).ConfigureAwait(false);
             }
 
             var now = clock.Time.GetUtcNow();
@@ -217,9 +227,9 @@ public sealed partial class HomeRuntime(
                     }
                 }
 
-                if (person.Watch.Next(readings, now, person.AwayAfter) is { } verdict && verdict.State != person.DeviceState)
+                if (person.Watch.Next(readings, clock.Time, person.AwayAfter) is { } verdict && verdict.State != person.DeviceState)
                 {
-                    var owed = _owed.Remove(person.Id, out var seen) && seen.State == verdict.State && now - seen.SeenAt < _owedFor;
+                    var owed = _owed.Remove(person.Id, out var seen) && seen.State == verdict.State && clock.Time.GetElapsedTime(seen.SeenAt) < _owedFor;
                     var move = verdict with { Witnessed = verdict.Witnessed || owed };
                     try
                     {
@@ -227,7 +237,7 @@ public sealed partial class HomeRuntime(
                     }
                     catch when (move.Witnessed)
                     {
-                        _owed[person.Id] = (move.State, owed ? seen.SeenAt : now);
+                        _owed[person.Id] = (move.State, owed ? seen.SeenAt : clock.Time.GetTimestamp());
                         throw;
                     }
                 }
@@ -284,6 +294,17 @@ public sealed partial class HomeRuntime(
             {
                 engine.Value.OnHomeChange(new PresenceChange(person.Id, before, after));
             }
+        }
+    }
+
+    /// <summary>Reads the home again. A change that was saved but could not be read back then starts its automations now.</summary>
+    private async Task CatchUpAsync(CancellationToken cancellationToken)
+    {
+        var (before, missed) = (_reading, _outdated);
+        var after = await LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (missed)
+        {
+            Announce(before, after);
         }
     }
 

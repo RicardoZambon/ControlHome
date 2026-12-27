@@ -839,11 +839,6 @@ export const setPersonState = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Deletes the reader's notifications that were read.
- */
-export const deleteReadNotifications = <ThrowOnError extends boolean = false>(options?: Options<DeleteReadNotificationsData, ThrowOnError>): RequestResult<DeleteReadNotificationsResponses, DeleteReadNotificationsErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteReadNotificationsResponses, DeleteReadNotificationsErrors, ThrowOnError>({ url: '/api/notifications', ...options });
-
-/**
  * The reader's notifications, newest first.
  */
 export const listNotifications = <ThrowOnError extends boolean = false>(options?: Options<ListNotificationsData, ThrowOnError>): RequestResult<ListNotificationsResponses, ListNotificationsErrors, ThrowOnError> => (options?.client ?? client).get<ListNotificationsResponses, ListNotificationsErrors, ThrowOnError>({ url: '/api/notifications', ...options });
@@ -864,3 +859,15 @@ export const readNotifications = <ThrowOnError extends boolean = false>(options:
  * Deletes one notification of the reader.
  */
 export const deleteNotification = <ThrowOnError extends boolean = false>(options: Options<DeleteNotificationData, ThrowOnError>): RequestResult<DeleteNotificationResponses, DeleteNotificationErrors, ThrowOnError> => (options.client ?? client).delete<DeleteNotificationResponses, DeleteNotificationErrors, ThrowOnError>({ url: '/api/notifications/{id}', ...options });
+
+/**
+ * Deletes those of the given notifications that were read.
+ */
+export const deleteReadNotifications = <ThrowOnError extends boolean = false>(options: Options<DeleteReadNotificationsData, ThrowOnError>): RequestResult<DeleteReadNotificationsResponses, DeleteReadNotificationsErrors, ThrowOnError> => (options.client ?? client).post<DeleteReadNotificationsResponses, DeleteReadNotificationsErrors, ThrowOnError>({
+    url: '/api/notifications/delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});

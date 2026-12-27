@@ -1,16 +1,23 @@
 using System.Net;
 using System.Net.Http.Json;
 using ControlHome.Application.Automations;
+using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
 using ControlHome.Application.Homes;
 using ControlHome.Application.Notifications;
 using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
+using ControlHome.Automation;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using ControlHome.Domain.Homes;
+using ControlHome.Infrastructure.Devices;
+using ControlHome.Infrastructure.Homes;
 using ControlHome.TestSupport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ControlHome.Api.IntegrationTests.Devices;
 
@@ -83,8 +90,17 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         var (admin, member, viewer) = await SignInAllAsync();
         var phone = await PhoneAsync(admin);
         var present = AttributeId(phone, CapabilityIds.Presence, "present");
-        var automation = await SaveAsync(admin, "Phone", new([new StateTrigger(MainEndpoint(phone).Id, CapabilityIds.Presence, "present")], null, [new NotifyAction("x")]));
-        await automation.ShouldHaveStatusAsync(HttpStatusCode.Created);
+        var here = new StateCondition(MainEndpoint(phone).Id, CapabilityIds.Presence, "present", StateValue.True);
+        var byTrigger = await CreateAsync(admin, "Phone", new([new StateTrigger(MainEndpoint(phone).Id, CapabilityIds.Presence, "present")], null, [new NotifyAction("x")]));
+        var byCondition = await CreateAsync(admin, "Night", new([new ModeTrigger(HomeMode.Night)], new NotCondition(here), [new NotifyAction("x")]));
+
+        // Runs from before the phone belongs to somebody show when it was here.
+        await InjectAsync(admin, present, StateValue.False);
+        await WaitForRunAsync(admin, byTrigger.Id);
+        await InjectAsync(admin, present, StateValue.True);
+        await RecordingRealtimePublisher.WaitUntilAsync(async () => (await RunsAsync(admin, byTrigger.Id)).Count == 2, "both ran");
+        await OkAsync(await admin.PutAsJsonAsync("/api/home/mode", new SetHomeModeRequest(HomeMode.Night), Ct));
+        (await WaitForRunAsync(viewer, byCondition.Id)).Status.ShouldBe(AutomationRunStatuses.ConditionsNotMet);
         var person = await AddAsync(admin, "Ana", await UserIdAsync(admin, "member"), phone);
         Factory.Realtime.Clear();
 
@@ -115,9 +131,14 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
             (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("automations.person_device");
         }
 
-        var rule = (await admin.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!.ShouldHaveSingleItem();
-        rule.Problems.ShouldContain(p => p.Code == "automations.person_device");
-        (await RunsAsync(admin, rule.Id)).ShouldBeEmpty();
+        foreach (var client in new[] { admin, member, viewer })
+        {
+            var rules = (await client.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!;
+            rules.Length.ShouldBe(2);
+            rules.ShouldAllBe(r => r.LastRun == null && r.Problems.Any(p => p.Code == "automations.person_device"));
+            (await RunsAsync(client, byTrigger.Id)).ShouldBeEmpty();
+            (await RunsAsync(client, byCondition.Id)).ShouldBeEmpty();
+        }
 
         // An Admin cannot take the phone back to look at it, also not by way of another device.
         using (var kept = await admin.DeleteAsync($"/api/people/{person.Id}", Ct))
@@ -307,7 +328,7 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         await LeaveAsync(admin, member, person, present);
         await SetStateAsync(member, person, PresenceState.Home);
         var byHand = await WaitForRunAsync(member, automation.Id);
-        (byHand.Status, byHand.Trace.Trigger.ByHand).ShouldBe((AutomationRunStatuses.Failed, true));
+        (byHand.Status, byHand.Trace.Trigger.ByHand, byHand.Code).ShouldBe((AutomationRunStatuses.Failed, true, "automations.not_proven"));
         (await StateOfAsync(admin, lockState)).ShouldBe(StateValue.String("locked"));
 
         // The phone still says "away"; coming home is something new.
@@ -336,6 +357,91 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
     }
 
     [Fact]
+    public async Task A_silent_phone_does_not_unlock_through_a_condition()
+    {
+        var (admin, member, _) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin);
+        var devices = await WaitForDevicesAsync(admin, 5);
+        var (door, light) = (DeviceOfClass(devices, DeviceClasses.Lock), DeviceOfClass(devices, DeviceClasses.Light));
+        var (person, present) = await AnaAsync(admin, member, devices: 7);
+        var phone = (await admin.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Single(d => d.Name == "Phone 1");
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        var on = AttributeId(light, CapabilityIds.Switch, "on");
+        await InjectAsync(admin, on, StateValue.False);
+        var automation = await ApproveAsync(admin, "Open", new(
+            [new StateTrigger(MainEndpoint(light).Id, CapabilityIds.Switch, "on", To: StateValue.True)],
+            new PresenceCondition(PresenceState.Home, person.Id),
+            [new CommandAction(MainEndpoint(door).Id, CapabilityIds.Lock, "unlock")]));
+
+        await ReportAsync(admin, phone, "Offline");
+        await RecordingRealtimePublisher.WaitUntilAsync(async () => (await FindAsync(member, person))!.Unconfirmed, "it is not confirmed");
+        await InjectAsync(admin, on, StateValue.True);
+        var refused = await WaitForRunAsync(member, automation.Id);
+        (refused.Status, refused.Trace.Condition!.Presence).ShouldBe((AutomationRunStatuses.ConditionsNotMet, PresenceState.Unknown));
+
+        await ReportAsync(admin, phone, "Online");
+        await InjectAsync(admin, present, StateValue.True);
+        await RecordingRealtimePublisher.WaitUntilAsync(async () => !(await FindAsync(member, person))!.Unconfirmed, "it is confirmed");
+        await InjectAsync(admin, on, StateValue.False);
+        await InjectAsync(admin, on, StateValue.True);
+        await WaitForStateAsync(admin, AttributeId(door, CapabilityIds.Lock, "lockState"), StateValue.String("unlocked"));
+    }
+
+    [Fact]
+    public async Task A_mode_that_was_saved_starts_its_automations_when_the_database_answers_again()
+    {
+        var (admin, _, _) = await SignInAllAsync();
+        var automation = await CreateAsync(admin, "Away", new([new ModeTrigger(HomeMode.Away)], null, [new NotifyAction("x")]));
+        var services = Factory.Services;
+        var scopes = new FailingScopes(services.GetRequiredService<IServiceScopeFactory>());
+        var home = new HomeRuntime(
+            scopes,
+            services.GetRequiredService<DeviceRegistry>(),
+            services.GetRequiredService<StateCache>(),
+            services.GetRequiredService<IRealtimePublisher>(),
+            services.GetRequiredService<NotificationSender>(),
+            services.GetRequiredService<RuntimeClock>(),
+            new Lazy<AutomationEngine>(services.GetRequiredService<AutomationEngine>),
+            NullLogger<HomeRuntime>.Instance);
+        await home.StartAsync(Ct);
+        try
+        {
+            var saved = await home.ChangeAsync(
+                async _ =>
+                {
+                    await QueryDbAsync(db => db.Homes.ExecuteUpdateAsync(s => s.SetProperty(h => h.Mode, HomeMode.Away), Ct));
+                    scopes.FailOnce = true;
+                    return Result.Success();
+                },
+                Ct);
+            saved.IsSuccess.ShouldBeTrue();
+            (await WaitForRunAsync(admin, automation.Id)).Trace.Trigger.Mode.ShouldBe(HomeMode.Away);
+            scopes.FailOnce.ShouldBeFalse();
+        }
+        finally
+        {
+            await home.StopAsync();
+        }
+    }
+
+    /// <summary>The database does not answer once.</summary>
+    private sealed class FailingScopes(IServiceScopeFactory inner) : IServiceScopeFactory
+    {
+        public bool FailOnce { get; set; }
+
+        public IServiceScope CreateScope()
+        {
+            if (!FailOnce)
+            {
+                return inner.CreateScope();
+            }
+
+            FailOnce = false;
+            throw new InvalidOperationException("The database does not answer.");
+        }
+    }
+
+    [Fact]
     public async Task Members_set_the_mode_and_automations_react_to_it()
     {
         var (admin, member, viewer) = await SignInAllAsync();
@@ -346,6 +452,11 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         using (var refused = await viewer.PutAsJsonAsync("/api/home/mode", new SetHomeModeRequest(HomeMode.Night), Ct))
         {
             refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+
+        using (var unknown = await member.PutAsJsonAsync("/api/home/mode", new { mode = 7 }, Ct))
+        {
+            unknown.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         }
 
         await OkAsync(await member.PutAsJsonAsync("/api/home/mode", new SetHomeModeRequest(HomeMode.Night), Ct));
@@ -419,13 +530,20 @@ public sealed class PeopleTests(DevicesApiFactory factory) : AutomationsTestBase
         // After reading it, the next one is a new entry.
         await RunAsync(admin, automation.Id);
         await RecordingRealtimePublisher.WaitUntilAsync(async () => (await NotificationsAsync(member)).Count == 2, "a new entry");
-        using (var cleared = await member.DeleteAsync("/api/notifications", Ct))
+
+        // Only the ones the page names, and of those only the read ones.
+        var unread = (await NotificationsAsync(member)).Single(n => n.ReadAtUtc is null);
+        await ClearAsync(unread.Id);
+        (await NotificationsAsync(member)).Count.ShouldBe(2);
+        await ClearAsync(unread.Id, mine.Id);
+        (await NotificationsAsync(member)).ShouldHaveSingleItem().Id.ShouldBe(unread.Id);
+        (await NotificationsAsync(admin)).ShouldHaveSingleItem().Count.ShouldBe(4);
+
+        async Task ClearAsync(params Guid[] ids)
         {
+            using var cleared = await member.PostAsJsonAsync("/api/notifications/delete", new DeleteNotificationsRequest(ids), Ct);
             await cleared.ShouldHaveStatusAsync(HttpStatusCode.NoContent);
         }
-
-        (await NotificationsAsync(member)).ShouldHaveSingleItem().ReadAtUtc.ShouldBeNull();
-        (await NotificationsAsync(admin)).ShouldHaveSingleItem().Count.ShouldBe(4);
     }
 
     [Fact]

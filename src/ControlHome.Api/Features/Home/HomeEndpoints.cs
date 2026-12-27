@@ -32,6 +32,7 @@ public static class HomeEndpoints
             .WithName("setHomeMode")
             .WithSummary("Sets the home's mode.")
             .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithValidation<SetHomeModeRequest>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);

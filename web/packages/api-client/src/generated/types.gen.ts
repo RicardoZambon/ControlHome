@@ -936,6 +936,13 @@ export type DatabaseSetupRequest = {
     trustServerCertificate: boolean;
 };
 
+export type DeleteNotificationsRequest = {
+    /**
+     * The ones the page showed as read.
+     */
+    ids: Array<string>;
+};
+
 /**
  * A child device of a DeviceDetailDto.
  */
@@ -3046,6 +3053,10 @@ export type SetHomeModeData = {
 };
 
 export type SetHomeModeErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
     /**
      * Unauthorized
      */
@@ -5687,35 +5698,6 @@ export type SetPersonStateResponses = {
 
 export type SetPersonStateResponse = SetPersonStateResponses[keyof SetPersonStateResponses];
 
-export type DeleteReadNotificationsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/notifications';
-};
-
-export type DeleteReadNotificationsErrors = {
-    /**
-     * Unauthorized
-     */
-    401: ProblemDetails;
-    /**
-     * Forbidden
-     */
-    403: ProblemDetails;
-};
-
-export type DeleteReadNotificationsError = DeleteReadNotificationsErrors[keyof DeleteReadNotificationsErrors];
-
-export type DeleteReadNotificationsResponses = {
-    /**
-     * No Content
-     */
-    204: void;
-};
-
-export type DeleteReadNotificationsResponse = DeleteReadNotificationsResponses[keyof DeleteReadNotificationsResponses];
-
 export type ListNotificationsData = {
     body?: never;
     path?: never;
@@ -5812,3 +5794,36 @@ export type DeleteNotificationResponses = {
 };
 
 export type DeleteNotificationResponse = DeleteNotificationResponses[keyof DeleteNotificationResponses];
+
+export type DeleteReadNotificationsData = {
+    body: DeleteNotificationsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/notifications/delete';
+};
+
+export type DeleteReadNotificationsErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type DeleteReadNotificationsError = DeleteReadNotificationsErrors[keyof DeleteReadNotificationsErrors];
+
+export type DeleteReadNotificationsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteReadNotificationsResponse = DeleteReadNotificationsResponses[keyof DeleteReadNotificationsResponses];

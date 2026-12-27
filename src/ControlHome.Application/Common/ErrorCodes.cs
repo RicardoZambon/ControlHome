@@ -201,6 +201,7 @@ public static class ErrorCodes
     public const string AutomationsPersonNotShared = "automations.person_not_shared";
 
     /// <summary>A change of the mode never starts a safety-critical command.</summary>
+    public const string AutomationsNotProven = "automations.not_proven";
     public const string AutomationsModeNotSafetyCritical = "automations.mode_not_safety_critical";
 
     /// <summary>With a safety-critical command, presence must name the person: anybody may join the household.</summary>

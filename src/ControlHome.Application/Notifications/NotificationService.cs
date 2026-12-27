@@ -20,6 +20,15 @@ public sealed class ReadNotificationsRequestValidator : AbstractValidator<ReadNo
     }
 }
 
+public sealed class DeleteNotificationsRequestValidator : AbstractValidator<DeleteNotificationsRequest>
+{
+    public DeleteNotificationsRequestValidator()
+    {
+        RuleFor(x => x.Ids).NotNull();
+        RuleFor(x => x.Ids.Count).LessThanOrEqualTo(Notification.MaxPerUser).When(x => x.Ids is not null).OverridePropertyName("Ids");
+    }
+}
+
 /// <summary>The signed-in person's own notifications. Nobody reaches those of somebody else.</summary>
 public sealed class NotificationService(IControlHomeDb db, IRealtimePublisher publisher, IRuntimeClock clock)
 {
@@ -55,10 +64,10 @@ public sealed class NotificationService(IControlHomeDb db, IRealtimePublisher pu
         return Result.Success();
     }
 
-    /// <summary>Deletes the ones that were read; an unread one may have come a moment ago.</summary>
-    public async Task DeleteReadAsync(Guid userId, CancellationToken cancellationToken)
+    /// <summary>Deletes the given ones that were read; one that came again meanwhile is unread and stays.</summary>
+    public async Task DeleteReadAsync(Guid userId, IReadOnlyList<Guid> ids, CancellationToken cancellationToken)
     {
-        await db.Notifications.Where(n => n.UserId == userId && n.ReadAtUtc != null).ExecuteDeleteAsync(cancellationToken);
+        await db.Notifications.Where(n => n.UserId == userId && ids.Contains(n.Id) && n.ReadAtUtc != null).ExecuteDeleteAsync(cancellationToken);
         await publisher.NotificationsChangedAsync(userId, CancellationToken.None);
     }
 }

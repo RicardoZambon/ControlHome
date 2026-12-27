@@ -145,6 +145,18 @@ describe('people', () => {
     })
   })
 
+  it('says who sees somebody without an account', async () => {
+    const child = person('p4', 'Davi', false, { userId: null, canDecide: true })
+    api.listPeople.mockResolvedValue(ok([me, child]))
+    const main = await open('/people', 'Admin')
+    const [own, davi] = main.findAll('[data-slot="person"]')
+    expect(own!.text()).toContain('Off: only this person does.')
+    expect(davi!.text()).toContain('Off: only admins do.')
+    expect(davi!.text()).not.toContain('only this person')
+    expect(main.text()).toContain('Admins always see somebody without an account.')
+    expect(main.text()).toContain('through a second integration')
+  })
+
   it('lets only the person take their devices back', async () => {
     api.releasePersonDevices.mockResolvedValue(ok({ ...me, endpointIds: [] }))
     api.listPeople.mockResolvedValue(ok([me, person('p2', 'Bia', true, { endpointIds: ['e-2'] })]))
@@ -177,6 +189,18 @@ describe('people', () => {
     api.getHome.mockResolvedValue(ok({ ...home, mode: 'night' }))
     await hub('HomeChanged')
     expect(main.find('[data-slot="mode-picker"] [data-state="on"]').text()).toBe('Night')
+  })
+
+  it('shows the last mode when two changes come one after the other', async () => {
+    const main = await open('/people', 'Member')
+    let answer: (value: unknown) => void = () => undefined
+    api.getHome.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    await hub('HomeChanged')
+    api.getHome.mockResolvedValue(ok({ ...home, mode: 'away' }))
+    await hub('HomeChanged')
+    answer(ok({ ...home, mode: 'night' }))
+    for (let index = 0; index < 3; index += 1) await flushPromises()
+    expect(main.find('[data-slot="mode-picker"] [data-state="on"]').text()).toBe('Away')
   })
 
   it('sets the mode', async () => {
@@ -213,6 +237,26 @@ describe('notifications', () => {
     api.listNotifications.mockResolvedValue(ok([]))
     await hub('NotificationsChanged')
     expect(named('Notifications')).toBeDefined()
+  })
+
+  it('deletes what was read before, not what is still marked as new', async () => {
+    const old = notification('n0', { readAtUtc: '2026-10-12T11:00:00Z' })
+    api.listNotifications.mockResolvedValue(ok([notification('n1'), old]))
+    api.readNotifications.mockImplementation(() => {
+      api.listNotifications.mockResolvedValue(
+        ok([notification('n1', { readAtUtc: '2026-10-12T12:00:00Z' }), old]),
+      )
+      return Promise.resolve(ok())
+    })
+    api.deleteReadNotifications.mockImplementation(() => {
+      api.listNotifications.mockResolvedValue(ok([notification('n1', { readAtUtc: '2026-10-12T12:00:00Z' })]))
+      return Promise.resolve(ok())
+    })
+    await open('/notifications', 'Viewer')
+    named('Delete read ones')!.click()
+    for (let index = 0; index < 3; index += 1) await flushPromises()
+    expect(api.deleteReadNotifications).toHaveBeenCalledExactlyOnceWith({ body: { ids: ['n0'] } })
+    expect(named('Delete read ones')).toBeUndefined()
   })
 
   it('reads what the page shows, and only that', async () => {

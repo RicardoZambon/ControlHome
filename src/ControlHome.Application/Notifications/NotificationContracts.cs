@@ -34,6 +34,9 @@ public sealed record NotificationReceivedDto(NotificationDto Notification, bool 
 /// <param name="Ids">The ones the page showed.</param>
 public sealed record ReadNotificationsRequest(IReadOnlyList<Guid> Ids);
 
+/// <param name="Ids">The ones the page showed as read.</param>
+public sealed record DeleteNotificationsRequest(IReadOnlyList<Guid> Ids);
+
 /// <summary>Messages the app itself writes, next to the error codes of loop protection.</summary>
 public static class NotificationCodes
 {

@@ -9,7 +9,7 @@
   "remove": "Remove {name}",
   "empty": "Nobody yet. Add the people who live here. Nothing about them is shared until they allow it.",
   "emptyMember": "There is nobody to show. An admin can add you.",
-  "privacy": "What a person does not share is hidden from everybody, admins too. A phone linked to a person shows no values on its own page. With an account, only that person can unlink it.",
+  "privacy": "What a person with an account does not share is hidden from everybody else, admins too. Admins always see somebody without an account. A phone linked to a person shows no values on its own page. With an account, only that person can unlink it. A phone that is not linked stays visible, also when it is here a second time through a second integration.",
   "since": "{state} since {time}",
   "byHand": "Set by hand",
   "unconfirmed": "Not confirmed: the devices are silent",
@@ -23,7 +23,8 @@
   },
   "shared": {
     "label": "Share with the household",
-    "help": "Admins, members and automations see whether this person is home. Off: only this person does."
+    "help": "Admins, members and automations see whether this person is home. Off: only this person does.",
+    "helpNoAccount": "Admins, members and automations see whether this person is home. Off: only admins do."
   },
   "tracked": {
     "label": "Use the devices",

@@ -9,7 +9,7 @@
   "remove": "Remover {name}",
   "empty": "Ninguém por enquanto. Adicione quem mora aqui. Nada sobre a pessoa é compartilhado até ela permitir.",
   "emptyMember": "Não há ninguém para mostrar. Um administrador pode adicionar você.",
-  "privacy": "O que uma pessoa não compartilha fica oculto para todos, inclusive administradores. Um celular vinculado a uma pessoa não mostra valores na própria página. Se ela tem conta, só ela pode desvinculá-lo.",
+  "privacy": "O que uma pessoa com conta não compartilha fica oculto para todos os outros, inclusive administradores. Administradores sempre veem quem não tem conta. Um celular vinculado a uma pessoa não mostra valores na própria página. Se ela tem conta, só ela pode desvinculá-lo. Um celular não vinculado continua visível, também quando ele aparece uma segunda vez por outra integração.",
   "since": "{state} desde {time}",
   "byHand": "Informado à mão",
   "unconfirmed": "Não confirmado: os dispositivos estão sem resposta",
@@ -23,7 +23,8 @@
   },
   "shared": {
     "label": "Compartilhar com a casa",
-    "help": "Administradores, membros e automações veem se esta pessoa está em casa. Desligado: só ela vê."
+    "help": "Administradores, membros e automações veem se esta pessoa está em casa. Desligado: só ela vê.",
+    "helpNoAccount": "Administradores, membros e automações veem se esta pessoa está em casa. Desligado: só os administradores veem."
   },
   "tracked": {
     "label": "Usar os dispositivos",

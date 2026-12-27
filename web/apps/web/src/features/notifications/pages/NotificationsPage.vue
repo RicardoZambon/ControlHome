@@ -27,7 +27,8 @@ const loading = ref(!store.loaded)
 const loadError = shallowRef<unknown>(null)
 const fresh = ref(new Set<string>())
 const isNew = (entry: NotificationDto) => entry.readAtUtc === null || fresh.value.has(entry.id)
-const hasRead = computed(() => store.items.some((entry) => entry.readAtUtc !== null))
+/** Read before the page was opened: the ones it still marks as new stay. */
+const read = computed(() => store.items.filter((entry) => !isNew(entry)).map((entry) => entry.id))
 
 async function readAll(): Promise<void> {
   const ids = store.unread.map((entry) => entry.id)
@@ -75,7 +76,12 @@ const time = (value: string) => formatClock(value, now.value, locale.value, home
           <CheckCheck />
           {{ t('notifications.readAll') }}
         </Button>
-        <Button v-if="hasRead" variant="outline" :disabled="busy" @click="change(store.removeRead)">
+        <Button
+          v-if="read.length > 0"
+          variant="outline"
+          :disabled="busy"
+          @click="change(() => store.removeRead(read))"
+        >
           <Trash2 />
           {{ t('notifications.deleteRead') }}
         </Button>

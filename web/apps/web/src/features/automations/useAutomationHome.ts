@@ -12,17 +12,28 @@ export function useAutomationHome() {
   const homes = useHomeStore()
   const scenes = shallowRef<SceneDto[]>([])
   const people = shallowRef<PersonDto[]>([])
+  const realtime = useRealtimeStore()
+
+  let fetches = 0
+  async function loadPeople(): Promise<void> {
+    const current = ++fetches
+    const list = unwrap(await listPeople())
+    if (current === fetches) people.value = list
+  }
+  // A failed refresh keeps the list; the next change tries again.
+  watch([() => realtime.peopleVersion, () => realtime.resyncCount], () => {
+    loadPeople().catch(() => undefined)
+  })
 
   async function load(): Promise<void> {
-    const [sceneList, peopleList] = await Promise.all([
+    const [sceneList] = await Promise.all([
       listScenes().then(unwrap),
-      listPeople().then(unwrap),
+      loadPeople(),
       devices.load(),
       homes.load(),
     ])
     if (devices.error) throw devices.error
     scenes.value = sceneList
-    people.value = peopleList
   }
 
   const facts = computed<HomeFacts>(() => ({

@@ -91,13 +91,16 @@ public sealed class PresenceRulesTests
     }
 
     [Fact]
-    public void A_clock_that_goes_back_does_not_shorten_the_wait()
+    public void A_corrected_clock_neither_ends_nor_extends_the_wait()
     {
-        var watch = new PresenceWatch();
-        Next(watch, false, _start).ShouldBeNull();
-        Next(watch, false, _start.AddHours(-1)).ShouldBeNull();
-        Next(watch, false, _start.AddHours(-1).AddMinutes(9)).ShouldBeNull();
-        Next(watch, false, _start.AddHours(-1).AddMinutes(10))!.State.ShouldBe(PresenceState.Away);
+        foreach (var correction in new[] { TimeSpan.FromHours(1), TimeSpan.FromHours(-1) })
+        {
+            var watch = new PresenceWatch();
+            Next(watch, false, _start).ShouldBeNull();
+            Next(watch, false, _start.AddMinutes(1), correction).ShouldBeNull();
+            Next(watch, false, _start.AddMinutes(9), correction).ShouldBeNull();
+            Next(watch, false, _start.AddMinutes(10), correction)!.State.ShouldBe(PresenceState.Away);
+        }
     }
 
     [Fact]
@@ -109,6 +112,16 @@ public sealed class PresenceRulesTests
         PresenceRules.Household([]).ShouldBe(PresenceState.Unknown);
     }
 
-    private static PresenceVerdict? Next(PresenceWatch watch, bool? present, DateTimeOffset now) =>
-        watch.Next(new Dictionary<Guid, bool?> { [_phone] = present }, now, _wait);
+    private static PresenceVerdict? Next(PresenceWatch watch, bool? present, DateTimeOffset now, TimeSpan correction = default) =>
+        watch.Next(new Dictionary<Guid, bool?> { [_phone] = present }, new Clock(now, correction), _wait);
+
+    /// <summary>A moment on a clock that was corrected.</summary>
+    private sealed class Clock(DateTimeOffset now, TimeSpan correction) : TimeProvider
+    {
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override DateTimeOffset GetUtcNow() => now + correction;
+
+        public override long GetTimestamp() => now.UtcTicks;
+    }
 }

@@ -589,7 +589,7 @@ behaviour: [automation plan](plans/phase-3-automation.md),
   - "Home" counts at once. "Away" counts when every device has reported it without a break for the waiting time (10
     minutes by default). A silent device never makes somebody "away".
   - The devices of a person have no values, availability or history for anybody. `PersonDevices` is the one place that
-    knows them, and every query that returns device values asks it.
+    knows them, and every query that returns device values asks it. Older runs that show such a value are hidden too.
   - A run remembers in its trace the people it looked at. Only accounts that may see all of them get the
     run and its notifications.
 - **Notifications (3.2)**
@@ -610,8 +610,9 @@ behaviour: [automation plan](plans/phase-3-automation.md),
   - Viewer and Kiosk can never send them.
   - Automations and scenes can send them only if an Admin sets `allowSafetyCritical` (audited, and every save asks
     for the Admin's PIN), and **never when the trigger is unauthenticated**.
-    A home mode and a presence set by hand count as unauthenticated: only a device that reports an arrival can lead to
-    such a command. The app stores exactly what was
+    The home mode, a presence set by hand and one whose devices are silent count as unauthenticated: only a device that
+    reports the presence can lead to such a command. A run that started that way passes the mark on to the runs it causes.
+    The app stores exactly what was
     approved (`ApprovedCommand`: endpoint, command, arguments, device class; for an automation also the commands of its
     scenes) and compares it with every such command when it is sent. A scene's approval never counts for the automation
     that uses it.

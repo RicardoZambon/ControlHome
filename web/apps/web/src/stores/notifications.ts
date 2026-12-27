@@ -62,8 +62,8 @@ export const useNotificationsStore = defineStore('notifications', () => {
     await load()
   }
 
-  async function removeRead(): Promise<void> {
-    unwrap(await deleteReadNotifications())
+  async function removeRead(ids: readonly string[]): Promise<void> {
+    unwrap(await deleteReadNotifications({ body: { ids: [...ids] } }))
     await load()
   }
 

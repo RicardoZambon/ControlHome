@@ -110,6 +110,16 @@ public static class PersonDevices
             .ToHashSet();
     }
 
+    /// <summary>All endpoints of those devices.</summary>
+    public static async Task<IReadOnlySet<Guid>> EndpointsAsync(IControlHomeDb db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var devices = await LoadAsync(db, cancellationToken);
+        return devices.Count == 0
+            ? new HashSet<Guid>()
+            : (await db.Endpoints.AsNoTracking().Where(e => devices.Contains(e.DeviceId)).Select(e => e.Id).ToListAsync(cancellationToken)).ToHashSet();
+    }
+
     /// <summary>All attributes of those devices.</summary>
     public static async Task<IReadOnlySet<int>> AttributesAsync(IControlHomeDb db, CancellationToken cancellationToken)
     {

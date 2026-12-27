@@ -109,7 +109,7 @@ public sealed class EndpointContractTests(NoDatabaseApiFactory factory) : IClass
         { "GET", "/api/notifications", "listNotifications", AuthorizationPolicies.Viewer, null },
         { "POST", "/api/notifications/read", "readNotifications", AuthorizationPolicies.Viewer, null },
         { "DELETE", "/api/notifications/{id:guid}", "deleteNotification", AuthorizationPolicies.Viewer, null },
-        { "DELETE", "/api/notifications", "deleteReadNotifications", AuthorizationPolicies.Viewer, null },
+        { "POST", "/api/notifications/delete", "deleteReadNotifications", AuthorizationPolicies.Viewer, null },
     };
 
     [Fact]

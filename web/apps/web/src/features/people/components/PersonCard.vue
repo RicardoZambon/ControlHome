@@ -130,7 +130,11 @@ function setSharing(change: { tracked?: boolean; shared?: boolean }): void {
         <div class="grid gap-0.5">
           <Label :for="`${id}-${key}`">{{ t(`people.${key}.label`) }}</Label>
           <p :id="`${id}-${key}-help`" class="text-sm text-muted-foreground">
-            {{ t(`people.${key}.help`, { minutes: person.awayAfterMinutes }) }}
+            {{
+              key === 'shared' && !person.userId
+                ? t('people.shared.helpNoAccount')
+                : t(`people.${key}.help`, { minutes: person.awayAfterMinutes })
+            }}
           </p>
         </div>
       </div>

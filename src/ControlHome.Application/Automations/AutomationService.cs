@@ -200,9 +200,10 @@ public sealed class AutomationService(
             .ThenByDescending(r => r.Id)
             .ToListAsync(cancellationToken);
         var shared = await household.SharedAsync(cancellationToken);
+        var hidden = await PersonDevices.EndpointsAsync(db, cancellationToken);
         return Result<IReadOnlyList<AutomationRunDto>>.Success(
         [
-            .. runs.Where(r => MaySee(r, reader, shared)).Select(r => new AutomationRunDto(
+            .. runs.Where(r => MaySee(r, reader, shared, hidden)).Select(r => new AutomationRunDto(
                 r.Id,
                 r.Status,
                 r.Code,
@@ -235,10 +236,13 @@ public sealed class AutomationService(
 
     /// <summary>
     /// A run that looked at people tells where they were: only who may see all of them sees it, and nobody does once one of
-    /// them stopped sharing.
+    /// them stopped sharing. A run that shows a value of a person's device is hidden like the device's own history: it is from
+    /// before the device was linked.
     /// </summary>
-    private static bool MaySee(AutomationRun run, CommandPrincipal reader, IReadOnlySet<Guid> shared) =>
-        run.GetTrace() is not { UsesPresence: true } trace || (reader.CanControl && trace.LookedAt.All(shared.Contains));
+    private static bool MaySee(AutomationRun run, CommandPrincipal reader, IReadOnlySet<Guid> shared, IReadOnlySet<Guid> personEndpoints) =>
+        run.GetTrace() is not { } trace
+        || (!trace.Shows.Any(personEndpoints.Contains)
+            && (!trace.UsesPresence || (reader.CanControl && trace.LookedAt.All(shared.Contains))));
 
     internal static AppError Outdated() =>
         AppError.Conflict(ErrorCodes.AutomationsConcurrency, "Somebody else changed it in the meantime; load it again.");
@@ -311,12 +315,13 @@ public sealed class AutomationService(
         CancellationToken cancellationToken)
     {
         var shared = await household.SharedAsync(cancellationToken);
+        var personEndpoints = await PersonDevices.EndpointsAsync(db, cancellationToken);
         var newest = await db.AutomationRuns.AsNoTracking()
             .Where(r => automationIds.Contains(r.AutomationId))
             .GroupBy(r => r.AutomationId)
             .Select(g => g.OrderByDescending(r => r.StartedAtUtc).ThenByDescending(r => r.Id).First())
             .ToListAsync(cancellationToken);
-        var hidden = newest.Where(r => !MaySee(r, reader, shared)).Select(r => r.AutomationId).ToList();
+        var hidden = newest.Where(r => !MaySee(r, reader, shared, personEndpoints)).Select(r => r.AutomationId).ToList();
         if (hidden.Count > 0)
         {
             // There may be an older one that shows nobody.
@@ -324,7 +329,7 @@ public sealed class AutomationService(
             newest =
             [
                 .. newest.Where(r => !hidden.Contains(r.AutomationId)),
-                .. older.Where(r => MaySee(r, reader, shared))
+                .. older.Where(r => MaySee(r, reader, shared, personEndpoints))
                     .GroupBy(r => r.AutomationId)
                     .Select(g => g.OrderByDescending(r => r.StartedAtUtc).ThenByDescending(r => r.Id).First()),
             ];

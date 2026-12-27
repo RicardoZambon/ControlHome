@@ -45,13 +45,18 @@ public static class NotificationEndpoints
             .WithSummary("Deletes one notification of the reader.")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        notifications.MapDelete("", async Task<NoContent> (ClaimsPrincipal user, NotificationService service, CancellationToken cancellationToken) =>
+        notifications.MapPost("/delete", async Task<NoContent> (
+                DeleteNotificationsRequest request,
+                ClaimsPrincipal user,
+                NotificationService service,
+                CancellationToken cancellationToken) =>
             {
-                await service.DeleteReadAsync(IdOf(user), cancellationToken);
+                await service.DeleteReadAsync(IdOf(user), request.Ids, cancellationToken);
                 return TypedResults.NoContent();
             })
             .WithName("deleteReadNotifications")
-            .WithSummary("Deletes the reader's notifications that were read.");
+            .WithSummary("Deletes those of the given notifications that were read.")
+            .WithValidation<DeleteNotificationsRequest>();
 
         return app;
     }

@@ -72,7 +72,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
 
     private readonly Lock _causesLock = new();
-    private readonly Dictionary<Guid, (int Depth, DateTimeOffset At)> _causes = [];
+    private readonly Dictionary<Guid, Cause> _causes = [];
 
     // Owned by the loop.
     private readonly Dictionary<Guid, Entry> _entries = [];
@@ -408,7 +408,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
             var due = reading.LastChangedAtUtc + TriggerMatcher.WaitOf(trigger);
             if (due > now)
             {
-                entry.Waits[i] = new Wait(due, reading.Value, 0);
+                entry.Waits[i] = new Wait(due, reading.Value, Origin.Outside);
             }
         }
     }
@@ -442,7 +442,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         {
             foreach (var (endpoint, cause) in _causes.ToList())
             {
-                _causes[endpoint] = (cause.Depth, cause.At - back);
+                _causes[endpoint] = cause with { At = cause.At - back, UnprovenAt = cause.UnprovenAt - back };
             }
         }
     }
@@ -456,7 +456,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         }
 
         // A command changes values; it never presses a button, and it moves nobody.
-        var depth = change.IsEvent || _causedByPeople.Contains(change.Attribute.CapabilityId) ? 0 : DepthOf(change.Attribute.EndpointId);
+        var origin = change.IsEvent || _causedByPeople.Contains(change.Attribute.CapabilityId) ? Origin.Outside : OriginOf(change.Attribute.EndpointId);
         foreach (var entry in _entries.Values.Where(e => e.Listening).ToList())
         {
             int? fired = null;
@@ -476,7 +476,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                 }
                 else if (fires)
                 {
-                    entry.Waits[i] = new Wait(_time.GetUtcNow() + wait, change.Value, depth);
+                    entry.Waits[i] = new Wait(_time.GetUtcNow() + wait, change.Value, origin);
                 }
                 else if (entry.Waits[i] is not null && !StillHolds(trigger, entry.Waits[i]!, change.Value))
                 {
@@ -486,21 +486,21 @@ public sealed partial class AutomationEngine : IAsyncDisposable
 
             if (fired is { } index)
             {
-                Trigger(entry, index, change.Value, depth);
+                Trigger(entry, index, change.Value, origin);
             }
         }
     }
 
     private void Apply(HomeChange change)
     {
-        var depth = change is ModeChange ? DepthOf(_modeCause) : 0;
+        var origin = change is ModeChange ? OriginOf(_modeCause) : Origin.Outside;
         foreach (var entry in _entries.Values.Where(e => e.Listening).ToList())
         {
             for (var i = 0; i < entry.Triggers.Count; i++)
             {
                 if (TriggerMatcher.Fires(entry.Triggers[i], change))
                 {
-                    Trigger(entry, i, null, depth, change);
+                    Trigger(entry, i, null, origin, change);
                     break;
                 }
             }
@@ -525,7 +525,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         foreach (var entry in _entries.Values.Where(e => e.Listening).ToList())
         {
             // Several triggers due together are one reason to run, not several.
-            (int Index, StateValue? Value, int Depth)? fired = null;
+            (int Index, StateValue? Value, Origin Origin)? fired = null;
             for (var i = 0; i < entry.Triggers.Count; i++)
             {
                 if (entry.Next[i] is { } due && due <= now)
@@ -533,7 +533,7 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                     entry.Next[i] = Automation.Schedule.Next(entry.Triggers[i], now, _home);
                     if (now - due <= LateLimit)
                     {
-                        fired ??= (i, null, 0);
+                        fired ??= (i, null, Origin.Outside);
                     }
                     else
                     {
@@ -557,20 +557,21 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                     entry.Waits[i] = null;
                     if (reading is not null && StillHolds(trigger, wait, reading.Value))
                     {
-                        fired ??= (i, reading.Value, wait.Depth);
+                        fired ??= (i, reading.Value, wait.Origin);
                     }
                 }
             }
 
             if (fired is { } reason)
             {
-                Trigger(entry, reason.Index, reason.Value, reason.Depth);
+                Trigger(entry, reason.Index, reason.Value, reason.Origin);
             }
         }
     }
 
-    private void Trigger(Entry entry, int index, StateValue? value, int depth, HomeChange? change = null)
+    private void Trigger(Entry entry, int index, StateValue? value, Origin origin, HomeChange? change = null)
     {
+        var depth = origin.Depth;
         var automation = entry.Automation;
         if (entry.Active is not null && automation.Definition.Mode == RunMode.Single)
         {
@@ -636,9 +637,11 @@ public sealed partial class AutomationEngine : IAsyncDisposable
 
         entry.Starts.Enqueue(now);
         var home = _states.Home;
-        var proven = change is not ModeChange
+        var proven = origin.Proven
+            && change is not ModeChange
             && !trace.ByHand
-            && !AutomationReferences.Flatten(automation.Definition.Condition).OfType<PresenceCondition>().Any(c => home.IsByHand(c.PersonId));
+            && AutomationReferences.Flatten(automation.Definition.Condition)
+                .All(c => c is not ModeCondition && (c is not PresenceCondition presenceCondition || home.IsProven(presenceCondition.PersonId)));
         Launch(entry, new Run(Guid.CreateVersion7(now), entry, automation, trace, condition, depth) { Proven = proven });
     }
 
@@ -761,8 +764,9 @@ public sealed partial class AutomationEngine : IAsyncDisposable
                 run.Automation.Name,
                 run.Id,
                 run.Automation.AllowSafetyCritical && run.Proven,
-                endpoint => Touch(endpoint, run.Depth),
-                new RunTrace(run.Trigger, run.Condition, []) is { UsesPresence: true } used ? used.LookedAt : null);
+                endpoint => Touch(endpoint, run),
+                new RunTrace(run.Trigger, run.Condition, []) is { UsesPresence: true } used ? used.LookedAt : null,
+                Unproven: run.Automation.AllowSafetyCritical && !run.Proven);
             var actions = run.Automation.Definition.Actions;
             for (var i = 0; i < actions.Count; i++)
             {
@@ -872,30 +876,35 @@ public sealed partial class AutomationEngine : IAsyncDisposable
     };
 
     /// <summary>A run is about to change this endpoint.</summary>
-    private void Touch(Guid endpointId, int depth)
+    private void Touch(Guid endpointId, Run run)
     {
         var now = _time.GetUtcNow();
         lock (_causesLock)
         {
-            foreach (var old in _causes.Where(c => now - c.Value.At > CauseWindow).Select(c => c.Key).ToList())
+            foreach (var old in _causes.Where(c => !Recent(c.Value.At) && !Recent(c.Value.UnprovenAt)).Select(c => c.Key).ToList())
             {
                 _causes.Remove(old);
             }
 
-            // Two runs may touch the same endpoint: the deeper one decides, or a loop could hide behind the other.
-            if (!_causes.TryGetValue(endpointId, out var known) || known.Depth <= depth)
-            {
-                _causes[endpointId] = (depth, now);
-            }
+            // Two runs may touch the same endpoint: the deeper one decides, or a loop could hide behind the other. In the
+            // same way a proven run does not cover for an unproven one.
+            var known = _causes.GetValueOrDefault(endpointId);
+            var (depth, at) = Recent(known.At) && known.Depth > run.Depth ? (known.Depth, known.At) : (run.Depth, now);
+            _causes[endpointId] = new Cause(depth, at, run.Proven ? known.UnprovenAt : now);
         }
+
+        bool Recent(DateTimeOffset? at) => now - at <= CauseWindow;
     }
 
-    /// <summary>How deep a run started by a change on this endpoint is.</summary>
-    private int DepthOf(Guid endpointId)
+    /// <summary>Where a change on this endpoint comes from.</summary>
+    private Origin OriginOf(Guid endpointId)
     {
         lock (_causesLock)
         {
-            return _causes.TryGetValue(endpointId, out var cause) && _time.GetUtcNow() - cause.At <= CauseWindow ? cause.Depth + 1 : 0;
+            var now = _time.GetUtcNow();
+            return _causes.TryGetValue(endpointId, out var cause)
+                ? new Origin(now - cause.At <= CauseWindow ? cause.Depth + 1 : 0, !(now - cause.UnprovenAt <= CauseWindow))
+                : Origin.Outside;
         }
     }
 
@@ -1017,7 +1026,19 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         public Run? Pending { get; set; }
     }
 
-    private sealed record Wait(DateTimeOffset Due, StateValue Value, int Depth);
+    private sealed record Wait(DateTimeOffset Due, StateValue Value, Origin Origin);
+
+    /// <summary>Where a change comes from.</summary>
+    /// <param name="Depth">0: from a person, the clock or a device; n: from n runs in a row.</param>
+    /// <param name="Proven">See <see cref="Run.Proven"/>: a run that is not passes that on to the runs it causes.</param>
+    private readonly record struct Origin(int Depth, bool Proven)
+    {
+        public static Origin Outside { get; } = new(0, true);
+    }
+
+    /// <summary>What runs did to an endpoint lately.</summary>
+    /// <param name="UnprovenAt">When a run that was not proven changed it last.</param>
+    private readonly record struct Cause(int Depth, DateTimeOffset At, DateTimeOffset? UnprovenAt);
 
     private sealed class Run(Guid id, Entry entry, AutomationSnapshot automation, TriggerTrace trigger, ConditionTrace? condition, int depth) : IDisposable
     {
@@ -1036,8 +1057,8 @@ public sealed partial class AutomationEngine : IAsyncDisposable
         public int Depth { get; } = depth;
 
         /// <summary>
-        /// Nothing that somebody can choose on a page let it start: neither the mode nor a presence set by hand. Otherwise it
-        /// sends no safety-critical command, whatever an Admin approved.
+        /// Neither the mode nor a presence that no device proves had a part in its start, or in the start of a run that caused
+        /// it. Otherwise it sends no safety-critical command, whatever an Admin approved.
         /// </summary>
         public bool Proven { get; init; } = true;
 

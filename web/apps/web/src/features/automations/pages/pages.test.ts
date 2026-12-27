@@ -285,6 +285,34 @@ describe.each(['en', 'pt-BR'] as const)('automation pages (%s)', (locale) => {
   })
 })
 
+describe('people in the builder', () => {
+  it('follows who shares while something is unsaved', async () => {
+    signedIn('Admin')
+    api.getAutomation.mockResolvedValue(
+      ok({
+        ...automation,
+        definition: {
+          ...automation.definition,
+          triggers: [{ type: 'presence', event: 'arrives', personId: 'p2' }],
+        },
+      }),
+    )
+    const { main } = await open('/automations/a1')
+    await main().find('input').setValue('Welcome home')
+    await click('Save changes')
+    expect(main().text()).toContain("doesn't share where they are")
+    expect(api.updateAutomation).not.toHaveBeenCalled()
+
+    // Bia switches sharing on.
+    api.listPeople.mockResolvedValue(ok([person('p1', 'Ana'), person('p2', 'Bia')]))
+    useRealtimeStore().peopleVersion += 1
+    for (let index = 0; index < 3; index += 1) await flushPromises()
+    api.updateAutomation.mockResolvedValue(ok(automation))
+    await click('Save changes')
+    expect(api.updateAutomation.mock.calls[0]![0]).toMatchObject({ body: { name: 'Welcome home' } })
+  })
+})
+
 describe('the list', () => {
   it('summarizes an automation and switches it off', async () => {
     signedIn('Admin')
