@@ -22,6 +22,7 @@ import {
   validateFields,
   type SchemaFieldDefinition,
 } from '../../components/schema/schema'
+import { isSafetyCritical } from '../../composables/useCommand'
 
 /**
  * The form behind the automation builder: a definition (docs/architecture.md, "Automations") as flat lists with stable
@@ -241,18 +242,13 @@ export function argumentFields(
   }))
 }
 
-/** Whether a command needs a safety PIN on this endpoint (always, or because of the device's class). */
+/** Whether a command needs a safety PIN on this endpoint (always, by the device's class, or because an Admin asked for it). */
 export function isCritical(
   facts: HomeFacts,
   ref: Pick<SceneCommand, 'endpointId' | 'capabilityId' | 'command'>,
 ): boolean {
-  const command = findCommand(facts, ref)
-  const deviceClass = facts.endpoints.get(ref.endpointId)?.device.deviceClass
-  return (
-    !!command &&
-    (command.safetyCritical ||
-      (!!deviceClass && command.safetyCriticalForDeviceClasses.includes(deviceClass)))
-  )
+  const target = facts.endpoints.get(ref.endpointId)
+  return isSafetyCritical(findCommand(facts, ref), target?.device.deviceClass, target?.endpoint.requiresPin)
 }
 
 export function draftIsCritical(facts: HomeFacts, draft: AutomationDraft): boolean {

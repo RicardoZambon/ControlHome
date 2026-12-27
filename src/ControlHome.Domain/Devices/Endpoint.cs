@@ -31,6 +31,12 @@ public sealed class Endpoint
     /// <summary>Shown on the dashboard's favorites grid (household-wide).</summary>
     public bool Favorite { get; set; }
 
+    /// <summary>
+    /// An Admin protects this control: every command except the fail-safe ones needs the safety PIN, whatever the device's
+    /// class says (e.g. a gate on a plain relay). It only adds protection; it never removes that of the class.
+    /// </summary>
+    public bool RequiresPin { get; set; }
+
     /// <summary>Position among the device's endpoints (0-based).</summary>
     public int SortOrder { get; set; }
 

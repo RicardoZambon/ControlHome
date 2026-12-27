@@ -418,6 +418,7 @@ public sealed partial class DeviceInventoryService(
             newEndpoint.Icon = oldEndpoint.Icon;
             newEndpoint.Hidden = oldEndpoint.Hidden;
             newEndpoint.Favorite = oldEndpoint.Favorite;
+            newEndpoint.RequiresPin |= oldEndpoint.RequiresPin; // never drops a protection
         }
 
         // Placements: the old device's take the place of the new one's.

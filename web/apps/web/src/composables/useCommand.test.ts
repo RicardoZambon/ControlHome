@@ -378,11 +378,16 @@ describe('predictState', () => {
 
 describe('helpers', () => {
   it('knows the safety-critical commands, including per device class', () => {
-    expect(isSafetyCritical({ safetyCritical: true, safetyCriticalForDeviceClasses: [] })).toBe(true)
-    const coverOpen = { safetyCritical: false, safetyCriticalForDeviceClasses: ['gate', 'garage'] }
+    const plain = { safetyCritical: false, safetyCriticalForDeviceClasses: [], failSafe: false }
+    expect(isSafetyCritical({ ...plain, safetyCritical: true })).toBe(true)
+    const coverOpen = { ...plain, safetyCriticalForDeviceClasses: ['gate', 'garage'] }
     expect(isSafetyCritical(coverOpen, 'gate')).toBe(true)
     expect(isSafetyCritical(coverOpen, 'blind')).toBe(false)
     expect(isSafetyCritical(undefined)).toBe(false)
+    // A control an Admin protects: everything but the safe directions.
+    expect(isSafetyCritical(plain, 'switch', true)).toBe(true)
+    expect(isSafetyCritical(plain, 'switch', false)).toBe(false)
+    expect(isSafetyCritical({ ...plain, failSafe: true }, 'blind', true)).toBe(false)
   })
 
   it('makes unique 32-hex idempotency keys without crypto.randomUUID (plain HTTP)', () => {

@@ -320,6 +320,62 @@ public sealed class AutomationTests(DevicesApiFactory factory) : DevicesTestBase
     }
 
     [Fact]
+    public async Task Asking_for_the_pin_on_a_control_takes_it_away_from_automations_until_an_admin_approves_them()
+    {
+        var (admin, member, viewer) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin);
+        var devices = await WaitForDevicesAsync(viewer, 5);
+        var relay = DeviceOfClass(devices, DeviceClasses.Outlet);
+        var door = MainEndpoint(DeviceOfClass(devices, DeviceClasses.Lock)).Id;
+        var on = AttributeId(relay, CapabilityIds.Switch, "on");
+        await RecordingRealtimePublisher.WaitUntilAsync(async () => await StateOfAsync(viewer, on) is not null, "the relay reported its state");
+        var before = (await StateOfAsync(viewer, on))!;
+        var toggle = new SceneCommand(MainEndpoint(relay).Id, CapabilityIds.Switch, before.B == true ? "turnOff" : "turnOn");
+        var toggleAction = new CommandAction(toggle.EndpointId, toggle.CapabilityId, toggle.Command);
+        var scene = await CreateSceneAsync(admin, "Relay", toggle);
+        var plain = await CreateAsync(admin, "Plain", new([new TimeTrigger("04:00")], null, [toggleAction]));
+        var usesScene = await CreateAsync(admin, "Scene", new([new TimeTrigger("04:00")], null, [new SceneAction(scene.Id)]));
+        // Approved for something else: that approval does not grow.
+        var definition = new AutomationDefinition([new TimeTrigger("04:00")], null, [toggleAction, new CommandAction(door, CapabilityIds.Lock, "unlock")]);
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        var approved = await ApproveAsync(admin, "Approved", definition);
+
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{toggle.EndpointId}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        foreach (var id in new[] { plain.Id, usesScene.Id, approved.Id })
+        {
+            var now = await GetAsync(viewer, id);
+            now.AllowSafetyCritical.ShouldBeFalse();
+            now.Problems.Select(p => p.Code).ShouldContain("automations.safety_permission_required");
+            await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
+            await RunAsync(admin, id);
+            (await WaitForRunAsync(viewer, id)).Trace.Steps[0].Code.ShouldBe("safety.not_allowed");
+        }
+
+        (await StateOfAsync(viewer, on)).ShouldBe(before);
+        using (var byMember = await member.PostAsync($"/api/scenes/{scene.Id}/activate", null, Ct))
+        {
+            await byMember.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "safety.step_up_required");
+        }
+
+        using (var noApproval = await SaveAsync(admin, "New", new([new TimeTrigger("04:00")], null, [toggleAction])))
+        {
+            (await noApproval.BodyAsync()).ToString().ShouldContain("automations.safety_permission_required");
+        }
+
+        // Approved again: it runs.
+        await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
+        var again = await ApproveAsync(admin, "New", new([new TimeTrigger("04:00")], null, [toggleAction]));
+        await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
+        await RunAsync(admin, again.Id);
+        (await WaitForRunAsync(viewer, again.Id)).Status.ShouldBe(AutomationRunStatuses.Completed);
+        await WaitForStateAsync(viewer, on, StateValue.Bool(before.B != true));
+    }
+
+    [Fact]
     public async Task An_approval_does_not_follow_to_another_door()
     {
         var (admin, _, viewer) = await SignInAllAsync();

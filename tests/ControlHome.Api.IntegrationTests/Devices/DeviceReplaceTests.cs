@@ -4,6 +4,7 @@ using ControlHome.Api.IntegrationTests.Floors;
 using ControlHome.Application.Devices;
 using ControlHome.Application.Placements;
 using ControlHome.Domain.Devices;
+using ControlHome.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControlHome.Api.IntegrationTests.Devices;
@@ -54,6 +55,11 @@ public sealed class DeviceReplaceTests(DevicesApiFactory factory) : DevicesTestB
             await favorite.ShouldHaveStatusAsync(HttpStatusCode.OK);
         }
 
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{oldEndpoint}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
         using (var place = await admin.PutAsJsonAsync("/api/placements", new PlaceRequest(oldEndpoint, null, floor.Id, 100, 100), Ct))
         {
             await place.ShouldHaveStatusAsync(HttpStatusCode.OK);
@@ -75,7 +81,7 @@ public sealed class DeviceReplaceTests(DevicesApiFactory factory) : DevicesTestB
         var replaced = (await response.Content.ReadFromJsonAsync<DeviceDetailDto>(Ct))!;
         (replaced.Id, replaced.Name, replaced.Icon).ShouldBe((newLight.Id, "Lustre", "lamp-ceiling"));
         var endpoint = replaced.Endpoints.Single();
-        (endpoint.Favorite, endpoint.RoomId).ShouldBe((true, (int?)sala));
+        (endpoint.Favorite, endpoint.RequiresPin, endpoint.RoomId).ShouldBe((true, true, (int?)sala));
         using (var gone = await viewer.GetAsync($"/api/devices/{oldLight.Id}", Ct))
         {
             await gone.ShouldBeProblemAsync(HttpStatusCode.NotFound, "devices.not_found");
@@ -89,7 +95,14 @@ public sealed class DeviceReplaceTests(DevicesApiFactory factory) : DevicesTestB
         (await QueryDbAsync(db => db.StateLog.CountAsync(s => s.AttributeId == oldOn, Ct))).ShouldBe(0);
         (await AuditEntriesAsync("devices.replaced")).ShouldHaveSingleItem().TargetId.ShouldBe(oldLight.Id.ToString());
 
+        // The PIN option moved too, so the new device refuses a command until the PIN is given.
+        using (var refused = await SendCommandAsync(admin, endpoint.Id, "switch", "turnOff"))
+        {
+            await refused.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "safety.step_up_required");
+        }
+
         // The new device keeps working.
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
         await SendAcceptedAsync(admin, endpoint.Id, "switch", "turnOff");
         await WaitForStateAsync(viewer, newOn, ControlHome.Domain.Capabilities.StateValue.False);
     }

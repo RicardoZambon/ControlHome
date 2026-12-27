@@ -73,6 +73,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
                      {
                          endpoint.Id,
                          device.DeviceClass,
+                         endpoint.RequiresPin,
                          Capabilities = endpoint.Capabilities
                              .Where(c => !c.Retired)
                              .Select(c => new { c.CapabilityId, c.ConstraintsJson, c.GenericDefinitionJson })
@@ -83,6 +84,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
             r => r.Id,
             r => new EndpointFacts(
                 r.DeviceClass,
+                r.RequiresPin,
                 r.Capabilities.ToDictionary(
                     c => c.CapabilityId,
                     c => new CapabilityFacts(EndpointCapability.ResolveDefinition(c.CapabilityId, c.GenericDefinitionJson), Parse(c.ConstraintsJson)),
@@ -138,7 +140,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
 
     public sealed record CapabilityFacts(CapabilityDefinition? Definition, JsonElement? Constraints);
 
-    public sealed record EndpointFacts(string? DeviceClass, IReadOnlyDictionary<string, CapabilityFacts> Capabilities);
+    public sealed record EndpointFacts(string? DeviceClass, bool RequiresPin, IReadOnlyDictionary<string, CapabilityFacts> Capabilities);
 
     /// <summary>The devices, scenes and home the checks run against.</summary>
     public sealed class Facts(
@@ -371,7 +373,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
                 return;
             }
 
-            if (SafetyPolicy.IsGated(command, endpoints[endpointId].DeviceClass))
+            if (IsGated(command, endpoints[endpointId]))
             {
                 check.Critical.Add(Asked(endpointId, capabilityId!, name, arguments));
             }
@@ -392,7 +394,10 @@ public sealed class AutomationChecker(IControlHomeDb db)
         private bool IsGated(Guid endpointId, string? capabilityId, string? name) =>
             name is not null
             && Find(endpointId, capabilityId)?.Definition?.FindCommand(name) is { } command
-            && SafetyPolicy.IsGated(command, endpoints[endpointId].DeviceClass);
+            && IsGated(command, endpoints[endpointId]);
+
+        private static bool IsGated(CommandDefinition command, EndpointFacts endpoint) =>
+            SafetyPolicy.IsGated(command, endpoint.DeviceClass, endpoint.RequiresPin);
 
         private CapabilityFacts? Find(Guid endpointId, string? capabilityId) =>
             capabilityId is not null && endpoints.TryGetValue(endpointId, out var endpoint) ? endpoint.Capabilities.GetValueOrDefault(capabilityId) : null;

@@ -235,6 +235,25 @@ describe('checks before saving', () => {
     // Locking is fail-safe.
     expect(draftIsCritical(facts(), valid({ actions: [item({ ...unlock, command: 'lock' })] }))).toBe(false)
 
+    // A control for which an Admin asked for the PIN needs the approval too.
+    const plug = [...facts().endpoints.values()].find(({ device }) => device.deviceClass === 'outlet')!
+    const turnOn = valid({
+      actions: [
+        item({
+          type: 'command' as const,
+          endpointId: plug.endpoint.id,
+          capabilityId: 'switch',
+          command: 'turnOn',
+          arguments: null,
+        }),
+      ],
+    })
+    const pinned = new Map([
+      [plug.endpoint.id, { ...plug, endpoint: { ...plug.endpoint, requiresPin: true } }],
+    ])
+    expect(draftIsCritical(facts(), turnOn)).toBe(false)
+    expect(draftIsCritical(facts({ endpoints: pinned }), turnOn)).toBe(true)
+
     const scenes = new Map([['s1', { id: 's1', safetyCritical: true } as SceneDto]])
     const scene = valid({ actions: [item({ type: 'scene' as const, sceneId: 's1' })] })
     expect(draftIsCritical(facts({ scenes }), scene)).toBe(true)

@@ -559,11 +559,11 @@ export type CommandDefinitionDto = {
      */
     safetyCritical: boolean;
     /**
-     * Device classes on which it needs a step-up PIN too (cover open on gate/garage).
+     * Device classes on which it needs a step-up PIN too (cover open on gate/garage/door).
      */
     safetyCriticalForDeviceClasses: Array<string>;
     /**
-     * The safe direction (lock, close): never gated.
+     * The safe direction (lock, close, stop): never gated.
      */
     failSafe: boolean;
     /**
@@ -1009,6 +1009,10 @@ export type EndpointDto = {
      * On the dashboard's favorites grid.
      */
     favorite: boolean;
+    /**
+     * An Admin asked for the safety PIN here: every command that is not fail-safe needs it.
+     */
+    requiresPin: boolean;
     sortOrder: number;
     capabilities: Array<EndpointCapabilityDto>;
 };
@@ -1724,6 +1728,16 @@ export type ScheduledBackupsDto = {
 
 export type SetAutomationEnabledRequest = {
     enabled: boolean;
+};
+
+/**
+ * Asks for the safety PIN on an endpoint, or stops asking (`PUT /api/endpoints/{id}/pin`, Admin).
+ */
+export type SetEndpointPinRequest = {
+    /**
+     * Every command that is not fail-safe needs the PIN.
+     */
+    requiresPin: boolean;
 };
 
 /**
@@ -3555,6 +3569,49 @@ export type SetEndpointFavoriteResponses = {
 };
 
 export type SetEndpointFavoriteResponse = SetEndpointFavoriteResponses[keyof SetEndpointFavoriteResponses];
+
+export type SetEndpointPinData = {
+    body: SetEndpointPinRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/endpoints/{id}/pin';
+};
+
+export type SetEndpointPinErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+};
+
+export type SetEndpointPinError = SetEndpointPinErrors[keyof SetEndpointPinErrors];
+
+export type SetEndpointPinResponses = {
+    /**
+     * OK
+     */
+    200: EndpointDto;
+};
+
+export type SetEndpointPinResponse = SetEndpointPinResponses[keyof SetEndpointPinResponses];
 
 export type GetCameraSnapshotData = {
     body?: never;

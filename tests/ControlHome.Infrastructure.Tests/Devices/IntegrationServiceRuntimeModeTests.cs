@@ -83,6 +83,7 @@ public sealed class IntegrationServiceRuntimeModeTests
             new DeviceQueryService(db, Substitute.For<IAttributeStateReader>(), NoLiveDeviceStatus.Instance),
             inventory,
             status,
+            new SafetyGrantStore(TimeProvider.System),
             Substitute.For<IRealtimePublisher>(),
             Substitute.For<IAuditLog>(),
             ControlHome.Application.Automations.NoAutomationRuntime.Instance);

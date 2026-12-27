@@ -2502,6 +2502,99 @@
         }
       }
     },
+    "/api/endpoints/{id}/pin": {
+      "put": {
+        "tags": [
+          "Devices"
+        ],
+        "summary": "Asks for the safety PIN on this endpoint's commands, or stops asking.",
+        "description": "With requiresPin, every command except the fail-safe ones (close, stop, lock) needs a step-up, whatever the device's class. Turning it off needs a step-up too: 403 safety.step_up_required, 423 safety.locked (retryAfterSeconds). 404 endpoints.not_found.",
+        "operationId": "setEndpointPin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEndpointPinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/endpoints/{id}/camera/snapshot": {
       "get": {
         "tags": [
@@ -6703,11 +6796,11 @@
             "items": {
               "type": "string"
             },
-            "description": "Device classes on which it needs a step-up PIN too (cover open on gate/garage)."
+            "description": "Device classes on which it needs a step-up PIN too (cover open on gate/garage/door)."
           },
           "failSafe": {
             "type": "boolean",
-            "description": "The safe direction (lock, close): never gated."
+            "description": "The safe direction (lock, close, stop): never gated."
           },
           "gateAttribute": {
             "type": [
@@ -7661,6 +7754,7 @@
           "icon",
           "hidden",
           "favorite",
+          "requiresPin",
           "sortOrder",
           "capabilities"
         ],
@@ -7710,6 +7804,10 @@
           "favorite": {
             "type": "boolean",
             "description": "On the dashboard's favorites grid."
+          },
+          "requiresPin": {
+            "type": "boolean",
+            "description": "An Admin asked for the safety PIN here: every command that is not fail-safe needs it."
           },
           "sortOrder": {
             "type": "integer",
@@ -9252,6 +9350,19 @@
             "type": "boolean"
           }
         }
+      },
+      "SetEndpointPinRequest": {
+        "required": [
+          "requiresPin"
+        ],
+        "type": "object",
+        "properties": {
+          "requiresPin": {
+            "type": "boolean",
+            "description": "Every command that is not fail-safe needs the PIN."
+          }
+        },
+        "description": "Asks for the safety PIN on an endpoint, or stops asking (`PUT /api/endpoints/{id}/pin`, Admin)."
       },
       "SetFavoriteRequest": {
         "required": [

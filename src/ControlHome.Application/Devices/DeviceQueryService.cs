@@ -228,6 +228,7 @@ public sealed class DeviceQueryService(IControlHomeDb db, IAttributeStateReader 
                 endpoint.Icon,
                 endpoint.Hidden,
                 endpoint.Favorite,
+                endpoint.RequiresPin,
                 endpoint.SortOrder,
                 endpoint.Capabilities
                     .OrderBy(c => c.CapabilityId, StringComparer.Ordinal)

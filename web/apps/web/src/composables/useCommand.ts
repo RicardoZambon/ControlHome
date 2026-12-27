@@ -24,19 +24,27 @@ export const DEFAULT_TIMEOUT_MS = 30_000
 export const DEADLINE_MARGIN_MS = 10_000
 
 export interface SendOptions {
-  /** The device's class: `cover.open` on a gate or garage is safety-critical. */
+  /** The device's class: `cover.open` on a gate, garage or door is safety-critical. */
   deviceClass?: string | null
+  /** An Admin asked for the PIN on this control. */
+  requiresPin?: boolean
   /** What the PIN dialog asks to confirm: its title ("Unlock Front door lock?") and its button ("Unlock"). */
   prompt?: StepUpPrompt
 }
 
-/** Whether a command needs the safety PIN (always, or on this device class). */
+/**
+ * Whether a command needs the safety PIN: always, on this device class, or because an Admin asked for it on this
+ * control (`requiresPin`). The safe directions (close, stop, lock) never do.
+ */
 export function isSafetyCritical(
-  definition: Pick<CommandDefinitionDto, 'safetyCritical' | 'safetyCriticalForDeviceClasses'> | undefined,
+  definition:
+    Pick<CommandDefinitionDto, 'safetyCritical' | 'safetyCriticalForDeviceClasses' | 'failSafe'> | undefined,
   deviceClass?: string | null,
+  requiresPin = false,
 ): boolean {
-  if (!definition) return false
+  if (!definition || definition.failSafe) return false
   return (
+    requiresPin ||
     definition.safetyCritical ||
     (!!deviceClass && definition.safetyCriticalForDeviceClasses.includes(deviceClass))
   )
@@ -155,7 +163,7 @@ export function useCommand(endpointId: MaybeRefOrGetter<string>) {
     if (!canControl.value) return 'rejected'
     const endpoint = toValue(endpointId)
     const definition = devices.definitionOf(capability)?.commands.find((entry) => entry.name === command)
-    const critical = isSafetyCritical(definition, options.deviceClass)
+    const critical = isSafetyCritical(definition, options.deviceClass, options.requiresPin)
     const key = newIdempotencyKey()
     realtime.beginCommand(
       { key, endpointId: endpoint, capabilityId: capability.capabilityId, command, args },
