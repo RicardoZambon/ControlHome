@@ -5,6 +5,7 @@ using ControlHome.Application.Abstractions;
 using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
 using ControlHome.Connectors.Abstractions;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.Persistence;
@@ -451,6 +452,8 @@ public sealed partial class DeviceInventoryService(
                 cancellationToken)
             .ConfigureAwait(false);
 
+        await MoveAutomationsAsync(db, endpoints.ToDictionary(e => e.Old.Id, e => e.New.Id), cancellationToken).ConfigureAwait(false);
+
         // Parent links do not cascade: the old device's children (of its own integration) lose their parent.
         await db.Devices
             .Where(d => d.ParentDeviceId == oldDeviceId)
@@ -462,6 +465,35 @@ public sealed partial class DeviceInventoryService(
 
         static AppError NewDeviceError(string code) =>
             AppError.FieldErrors(new Dictionary<string, string[]>(StringComparer.Ordinal) { ["newDeviceId"] = [code] });
+    }
+
+    /// <summary>
+    /// Scenes and automations name the new device from now on. One that may send safety-critical commands loses that
+    /// permission: an Admin gave it for the old device.
+    /// </summary>
+    private static async Task MoveAutomationsAsync(ControlHomeDbContext db, Dictionary<Guid, Guid> endpoints, CancellationToken cancellationToken)
+    {
+        foreach (var scene in await db.Scenes.ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var commands = CapabilityJson.Serialize(AutomationReferences.Remap(scene.GetCommands(), endpoints));
+            if (!string.Equals(commands, CapabilityJson.Serialize(scene.GetCommands()), StringComparison.Ordinal))
+            {
+                scene.CommandsJson = commands;
+                scene.AllowSafetyCritical = false;
+                scene.Version++;
+            }
+        }
+
+        foreach (var automation in await db.Automations.ToListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var definition = CapabilityJson.Serialize(AutomationReferences.Remap(automation.GetDefinition(), endpoints));
+            if (!string.Equals(definition, CapabilityJson.Serialize(automation.GetDefinition()), StringComparison.Ordinal))
+            {
+                automation.DefinitionJson = definition;
+                automation.AllowSafetyCritical = false;
+                automation.Version++;
+            }
+        }
     }
 
     private static Task<Device?> LoadGraphAsync(ControlHomeDbContext db, Guid deviceId, CancellationToken cancellationToken) =>

@@ -12,13 +12,15 @@ namespace ControlHome.Application.Devices;
 /// already had (useful to confirm commands); automations ignore those.
 /// </param>
 /// <param name="IsEvent">A momentary event (button press, doorbell): <see cref="Value"/> is the event name.</param>
+/// <param name="PreviousRestored">The previous value came from the database: the change may have happened while the app was down.</param>
 public sealed record AttributeStateChange(
     int AttributeId,
     StateValue? PreviousValue,
     StateValue Value,
     DateTimeOffset ObservedAtUtc,
     bool Changed,
-    bool IsEvent);
+    bool IsEvent,
+    bool PreviousRestored = false);
 
 /// <summary>
 /// Receives every batch of accepted state reports from the state pipeline (automation engine, command confirmations).

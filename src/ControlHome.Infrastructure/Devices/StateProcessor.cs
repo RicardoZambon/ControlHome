@@ -23,7 +23,7 @@ namespace ControlHome.Infrastructure.Devices;
 /// duplicates (<see cref="StateCache.Apply"/>);</item>
 /// <item>updates the <see cref="StateCache"/>, pushes a <see cref="StateDelta"/> (batched, ≤ 50 ms), queues the write-behind
 /// (current value, history row for recorded attributes and events, device last-seen);</item>
-/// <item>hands the batch to every <see cref="IStateChangeSubscriber"/> (command confirmations; automations later).</item>
+/// <item>hands the batch to every <see cref="IStateChangeSubscriber"/> (command confirmations, automations).</item>
 /// </list>
 /// Momentary events are never coalesced or deduplicated. While a report waits, a newer one for the same attribute replaces
 /// it, but an older observation never replaces a newer one (it counts as out of order).
@@ -406,7 +406,8 @@ public sealed partial class StateProcessor : IAsyncDisposable
                         current.Value,
                         current.ObservedAtUtc,
                         changed,
-                        isEvent));
+                        isEvent,
+                        PreviousRestored: result.Previous is { Restored: true }));
                     break;
             }
 

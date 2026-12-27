@@ -1,4 +1,6 @@
 using System.Text.Json;
+using ControlHome.Application.Auditing;
+using ControlHome.Application.Realtime;
 using ControlHome.Domain.Devices;
 using FluentValidation;
 
@@ -17,6 +19,14 @@ public sealed record CommandRequest(string CapabilityId, string Command, JsonEle
 
 /// <summary>The command was accepted; its progress arrives as hub <c>CommandStatus</c> messages with this id.</summary>
 public sealed record CommandAcceptedDto(Guid CommandId);
+
+/// <summary>The scene or automation behind a command.</summary>
+/// <param name="Actor">Who the audit log names: the person who activated a scene, or the system with the automation's name.</param>
+public sealed record CommandOrigin(AuditActorSnapshot Actor, Guid? AutomationId = null, Guid? RunId = null, Guid? SceneId = null);
+
+/// <summary>A command on its way, for a sender that waits for the result.</summary>
+/// <param name="Completion">Its final status. It never faults.</param>
+public sealed record SubmittedCommand(Guid CommandId, Task<CommandStatusDto> Completion);
 
 public sealed class CommandRequestValidator : AbstractValidator<CommandRequest>
 {

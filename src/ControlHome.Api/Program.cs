@@ -1,5 +1,6 @@
 using ControlHome.Api.Features.Audit;
 using ControlHome.Api.Features.Auth;
+using ControlHome.Api.Features.Automations;
 using ControlHome.Api.Features.HomeBackup;
 using ControlHome.Api.Features.Cameras;
 using ControlHome.Api.Features.Capabilities;
@@ -24,6 +25,7 @@ using ControlHome.Api.Security;
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Auth;
+using ControlHome.Application.Automations;
 using ControlHome.Application.HomeBackup;
 using ControlHome.Application.Dashboard;
 using ControlHome.Application.Demo;
@@ -120,6 +122,7 @@ try
     builder.Services.AddDemoHome();
     builder.Services.AddBackup();
     builder.Services.AddCameraLiveView();
+    builder.Services.AddAutomations();
 
     var app = builder.Build();
 
@@ -165,6 +168,8 @@ try
     app.MapDashboardEndpoints();
     app.MapBackupEndpoints();
     app.MapCameraEndpoints();
+    app.MapSceneEndpoints();
+    app.MapAutomationEndpoints();
     app.MapHomeHub();
     if (app.Environment.IsEnvironment(TestingEndpoints.EnvironmentName))
     {

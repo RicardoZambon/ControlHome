@@ -1,3 +1,5 @@
+using ControlHome.Automation;
+
 namespace ControlHome.Application.Common;
 
 /// <summary>
@@ -119,6 +121,9 @@ public static class ErrorCodes
     public const string CommandsTimedOut = "commands.timed_out";
     public const string CommandsFailed = "commands.failed";
 
+    /// <summary>A newer command for the same control replaced it before it was sent (a note in a run, not a failure).</summary>
+    public const string CommandsSuperseded = "commands.superseded";
+
     /// <summary>Hub CommandStatus: the device reported a state that means the command did not happen (e.g. a jammed lock).</summary>
     public const string CommandsNotConfirmed = "commands.not_confirmed";
 
@@ -162,4 +167,35 @@ public static class ErrorCodes
     public const string HistoryRangeTooLarge = "history.range_too_large";
     public const string HistoryInvalidResolution = "history.invalid_resolution";
     public const string EnergyTooManyRows = "energy.too_many_rows";
+
+    // Scenes and automations
+    public const string ScenesNotFound = "scenes.not_found";
+
+    /// <summary>An automation uses the scene, so it cannot be deleted.</summary>
+    public const string ScenesInUse = "scenes.in_use";
+    public const string AutomationsNotFound = "automations.not_found";
+
+    /// <summary>Somebody saved the scene or automation in the meantime.</summary>
+    public const string AutomationsConcurrency = "automations.concurrency";
+    public const string AutomationsAlreadyRunning = "automations.already_running";
+
+    /// <summary>Field errors and problems of a definition.</summary>
+    public const string AutomationsRequired = "automations.required";
+    public const string AutomationsInvalidValue = "automations.invalid_value";
+    public const string AutomationsInvalidTime = "automations.invalid_time";
+    public const string AutomationsTooMany = "automations.too_many";
+
+    /// <summary>The device, control, command or scene does not exist (any more).</summary>
+    public const string AutomationsReferenceMissing = "automations.reference_missing";
+
+    /// <summary>A sun trigger needs the home's latitude and longitude.</summary>
+    public const string AutomationsLocationRequired = "automations.location_required";
+
+    /// <summary>It holds a safety-critical command, but nobody allowed those.</summary>
+    public const string AutomationsSafetyPermissionRequired = "automations.safety_permission_required";
+
+    /// <summary>In runs: written by the engine.</summary>
+    public const string AutomationsLoopDetected = AutomationCodes.LoopDetected;
+    public const string AutomationsTooManyRuns = AutomationCodes.TooManyRuns;
+    public const string AutomationsStepFailed = AutomationCodes.StepFailed;
 }

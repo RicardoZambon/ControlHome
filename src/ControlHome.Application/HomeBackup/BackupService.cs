@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
+using ControlHome.Application.Automations;
 using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
 using ControlHome.Application.Files;
@@ -12,6 +13,8 @@ using ControlHome.Application.Identity;
 using ControlHome.Application.Integrations;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
+using ControlHome.Domain.Automations;
+using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using ControlHome.Domain.Files;
 using ControlHome.Domain.Geometry;
@@ -26,8 +29,9 @@ namespace ControlHome.Application.HomeBackup;
 /// Export and import of the home configuration as a zip archive (schema <see cref="SchemaVersion"/>): <c>manifest.json</c>,
 /// <c>home.json</c>, <c>floors.json</c> (with rooms), <c>files.json</c> + <c>files/&lt;id&gt;.&lt;ext&gt;</c>,
 /// <c>integrations.json</c> (secrets only when exported with a passphrase, encrypted with <see cref="BackupCipher"/>),
-/// <c>devices.json</c>, <c>endpoints.json</c> (with capabilities and attribute keys), <c>placements.json</c> and
-/// <c>users.json</c> (no password hashes, no PINs). History is not part of a backup. An import goes only into an empty home
+/// <c>devices.json</c>, <c>endpoints.json</c> (with capabilities and attribute keys), <c>placements.json</c>,
+/// <c>users.json</c> (no password hashes, no PINs), <c>scenes.json</c> and <c>automations.json</c> (since version 2; without
+/// their runs, and restored without the permission for safety-critical commands). History is not part of a backup. An import goes only into an empty home
 /// (no floors, integrations or devices), in one transaction, and starts the imported integrations. Everything in the archive
 /// is checked before anything is written — against the same rules as the API (and the database's case-insensitive unique
 /// keys) — and its images are re-encoded like uploads, so a crafted archive is refused with 400 <c>backup.invalid</c>.
@@ -42,9 +46,10 @@ public sealed class BackupService(
     IImageProcessor images,
     IRealtimePublisher publisher,
     IAuditLog auditLog,
+    IAutomationRuntime automations,
     TimeProvider timeProvider)
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
     public const string AppName = "ControlHome";
 
     /// <summary>The import's application lock: <see cref="AppLocks.HomeContent"/>, shared with the demo home.</summary>
@@ -85,6 +90,9 @@ public sealed class BackupService(
             users.Add(new UserRecord(user.UserName!, user.DisplayName, role, user.Locale, user.Theme, user.IsDisabled));
         }
 
+        var scenes = await db.Scenes.AsNoTracking().OrderBy(s => s.CreatedAtUtc).ThenBy(s => s.Id).ToListAsync(cancellationToken);
+        var rules = await db.Automations.AsNoTracking().OrderBy(a => a.CreatedAtUtc).ThenBy(a => a.Id).ToListAsync(cancellationToken);
+
         var (encryption, key) = passphrase is null ? (null, null) : BackupCipher.Create(passphrase);
         var integrationRecords = integrations.Select(i => new IntegrationRecord(
                 i.Id,
@@ -104,7 +112,7 @@ public sealed class BackupService(
             IncludesSecrets: key is not null,
             IncludesHistory: false,
             encryption,
-            new BackupCounts(floors.Count, floors.Sum(f => f.Rooms.Count), files.Count, integrations.Count, devices.Count, endpoints.Count, placements.Count, users.Count));
+            new BackupCounts(floors.Count, floors.Sum(f => f.Rooms.Count), files.Count, integrations.Count, devices.Count, endpoints.Count, placements.Count, users.Count, scenes.Count, rules.Count));
 
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -174,6 +182,8 @@ public sealed class BackupService(
                 ])));
             Write(zip, BackupEntries.Placements, placements.Select(p => new PlacementRecord(p.FloorId, p.EndpointId, p.DeviceId, p.XCm, p.YCm)));
             Write(zip, BackupEntries.Users, users);
+            Write(zip, BackupEntries.Scenes, scenes.Select(s => new SceneRecord(s.Id, s.Name, Parse(s.CommandsJson), s.AllowSafetyCritical, s.CreatedAtUtc)));
+            Write(zip, BackupEntries.Automations, rules.Select(a => new AutomationRecord(a.Id, a.Name, a.Enabled, Parse(a.DefinitionJson), a.AllowSafetyCritical, a.CreatedAtUtc)));
         }
 
         if (audit)
@@ -293,7 +303,9 @@ public sealed class BackupService(
             await runtime.StartAsync(integration.Id, cancellationToken);
         }
 
+        await automations.ReloadAsync();
         await publisher.DevicesChangedAsync(cancellationToken);
+        await publisher.AutomationsChangedAsync(cancellationToken);
         return result.Value with { SecretsRestored = secrets.Count > 0 };
     }
 
@@ -518,6 +530,40 @@ public sealed class BackupService(
             usersCreated++;
         }
 
+        // The home had no devices, so scenes and automations left in it control nothing: the backup replaces them.
+        db.Automations.RemoveRange(await db.Automations.ToListAsync(cancellationToken));
+        db.Scenes.RemoveRange(await db.Scenes.ToListAsync(cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
+        foreach (var record in backup.Scenes)
+        {
+            db.Scenes.Add(new Scene
+            {
+                Id = record.Id,
+                Name = record.Name,
+                CommandsJson = record.Commands.GetRawText(),
+                AllowSafetyCritical = false,
+                CreatedAtUtc = record.CreatedAtUtc,
+                UpdatedAtUtc = now,
+            });
+        }
+
+        foreach (var record in backup.Automations)
+        {
+            db.Automations.Add(new AutomationRule
+            {
+                Id = record.Id,
+                Name = record.Name,
+                Enabled = record.Enabled && !record.AllowSafetyCritical,
+                DisabledReason = record.Enabled && record.AllowSafetyCritical ? ErrorCodes.AutomationsSafetyPermissionRequired : null,
+                DefinitionJson = record.Definition.GetRawText(),
+                AllowSafetyCritical = false,
+                CreatedAtUtc = record.CreatedAtUtc,
+                UpdatedAtUtc = now,
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
         var dto = new BackupImportResultDto(
             floors.Count,
             rooms.Count,
@@ -526,13 +572,16 @@ public sealed class BackupService(
             devices.Count,
             placements,
             usersCreated,
-            SecretsRestored: false);
+            SecretsRestored: false,
+            backup.Scenes.Count,
+            backup.Automations.Count,
+            backup.Automations.Count(a => a.Enabled && a.AllowSafetyCritical));
         await auditLog.WriteAsync(
             new AuditEvent(
                 AuditActions.BackupImported,
                 BackupTarget,
                 null,
-                new { dto.Floors, dto.Rooms, dto.Files, dto.Integrations, dto.Devices, dto.Placements, dto.UsersCreated, SecretsRestored = secrets.Count > 0, backup.Manifest.ExportedAtUtc }),
+                new { dto.Floors, dto.Rooms, dto.Files, dto.Integrations, dto.Devices, dto.Placements, dto.UsersCreated, dto.Scenes, dto.Automations, SecretsRestored = secrets.Count > 0, backup.Manifest.ExportedAtUtc }),
             cancellationToken);
         return dto;
     }
@@ -565,7 +614,7 @@ public sealed class BackupService(
 
         if (manifest.SchemaVersion > SchemaVersion)
         {
-            return new ParsedBackup(manifest, null, [], [], [], [], [], [], []);
+            return new ParsedBackup(manifest, null, [], [], [], [], [], [], [], [], []);
         }
 
         var home = zip.GetEntry(BackupEntries.Home) is null
@@ -600,7 +649,10 @@ public sealed class BackupService(
         var placements = Read<List<PlacementRecord>>(zip, BackupEntries.Placements, budget);
         var users = Read<List<UserRecord>>(zip, BackupEntries.Users, budget);
 
-        var parsed = new ParsedBackup(manifest, home, floors, files, integrations, devices, endpoints, placements, users);
+        var scenes = manifest.SchemaVersion < 2 ? [] : Read<List<SceneRecord>>(zip, BackupEntries.Scenes, budget);
+        var automations = manifest.SchemaVersion < 2 ? [] : Read<List<AutomationRecord>>(zip, BackupEntries.Automations, budget);
+
+        var parsed = new ParsedBackup(manifest, home, floors, files, integrations, devices, endpoints, placements, users, scenes, automations);
         Check(parsed);
         return parsed;
     }
@@ -722,6 +774,28 @@ public sealed class BackupService(
             && Text(u.DisplayName, ValidationRules.DisplayNameMaxLength)
             && Locales.All.Contains(u.Locale, StringComparer.Ordinal)
             && Themes.All.Contains(u.Theme, StringComparer.Ordinal)), "user");
+
+        Require(backup.Scenes.All(s => s is not null && Text(s.Name, AutomationLimits.NameMaxLength))
+            && Unique(backup.Scenes.Select(s => s.Id)), "scenes");
+        Require(backup.Automations.All(a => a is not null && Text(a.Name, AutomationLimits.NameMaxLength))
+            && Unique(backup.Automations.Select(a => a.Id)), "automations");
+
+        // The definitions by the same rules as the API. Missing devices are fine: the page shows them, as after a removal.
+        var facts = AutomationChecker.Facts.Empty;
+        foreach (var scene in backup.Scenes)
+        {
+            Require(CapabilityJson.Deserialize<List<SceneCommand>>(scene.Commands) is { } commands
+                && commands.All(c => c is { CapabilityId: not null, Command: not null })
+                && IsSound(facts.CheckScene(commands, allowSafetyCritical: true)), "scene");
+        }
+
+        foreach (var automation in backup.Automations)
+        {
+            Require(CapabilityJson.Deserialize<AutomationDefinition>(automation.Definition) is { Triggers: not null, Actions: not null } definition
+                && IsSound(facts.CheckAutomation(definition, allowSafetyCritical: true)), "automation");
+        }
+
+        static bool IsSound(AutomationCheck check) => check.Problems.All(p => p.Code == ErrorCodes.AutomationsReferenceMissing);
     }
 
     private static T Read<T>(ZipArchive zip, string name, ReadBudget budget)
@@ -821,5 +895,7 @@ public sealed class BackupService(
         IReadOnlyList<DeviceRecord> Devices,
         IReadOnlyList<EndpointRecord> Endpoints,
         IReadOnlyList<PlacementRecord> Placements,
-        IReadOnlyList<UserRecord> Users);
+        IReadOnlyList<UserRecord> Users,
+        IReadOnlyList<SceneRecord> Scenes,
+        IReadOnlyList<AutomationRecord> Automations);
 }

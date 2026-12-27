@@ -1,6 +1,7 @@
 using System.Globalization;
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
+using ControlHome.Application.Automations;
 using ControlHome.Application.Common;
 using ControlHome.Domain.Homes;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ControlHome.Application.Homes;
 
 /// <summary>The home's settings (created by the first-run setup).</summary>
-public sealed class HomeService(IControlHomeDb db, IAuditLog auditLog)
+public sealed class HomeService(IControlHomeDb db, IAuditLog auditLog, IAutomationRuntime automations)
 {
     public const string HomeTarget = "home";
 
@@ -48,6 +49,11 @@ public sealed class HomeService(IControlHomeDb db, IAuditLog auditLog)
                     home.Id.ToString(CultureInfo.InvariantCulture),
                     new { Fields = changed }),
                 cancellationToken);
+            if (changed.Exists(f => f is "timeZoneId" or "latitude" or "longitude"))
+            {
+                // Time and sun triggers move with the home.
+                await automations.ReloadAsync();
+            }
         }
 
         return ToDto(home);

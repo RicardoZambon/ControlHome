@@ -30,6 +30,12 @@ public static class HomeHubMessages
 
     /// <summary>Argument: <see cref="Runtime.SystemStatusDto"/>.</summary>
     public const string SystemStatusChanged = "SystemStatusChanged";
+
+    /// <summary>No argument: a scene or automation was changed, or a run started or ended: refetch them.</summary>
+    public const string AutomationsChanged = "AutomationsChanged";
+
+    /// <summary>Argument: <see cref="Automations.AutomationNotificationDto"/>. Only pages that are open now get it.</summary>
+    public const string AutomationNotified = "AutomationNotified";
 }
 
 /// <summary>A new current value of one attribute (hub <c>StateChanged</c>).</summary>

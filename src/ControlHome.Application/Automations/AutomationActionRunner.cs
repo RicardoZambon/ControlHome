@@ -1,0 +1,79 @@
+using System.Text.Json;
+using ControlHome.Application.Abstractions;
+using ControlHome.Application.Common;
+using ControlHome.Application.Devices;
+using ControlHome.Application.Realtime;
+using ControlHome.Application.Runtime;
+using ControlHome.Application.Security;
+using ControlHome.Automation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ControlHome.Application.Automations;
+
+/// <summary>
+/// What the engine's steps do. Every command goes through <see cref="DeviceCommandService"/> as a system principal, so the
+/// safety policy and the audit log apply: without the Admin's permission a safety-critical command is refused.
+/// </summary>
+public sealed class AutomationActionRunner(
+    IServiceScopeFactory scopes,
+    SceneRunner scenes,
+    IRealtimePublisher publisher,
+    IRuntimeClock clock) : IActionRunner
+{
+    public async Task<ActionResult> SendCommandAsync(
+        Guid endpointId,
+        string capabilityId,
+        string command,
+        JsonElement? arguments,
+        ActionContext context,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.Touching(endpointId);
+        var code = await SceneRunner.SendAsync(
+            scopes,
+            endpointId,
+            new CommandRequest(capabilityId, command, arguments, null),
+            CommandPrincipal.System(context.AutomationName, context.AllowSafetyCritical),
+            new CommandOrigin(SceneRunner.SystemActor(context.AutomationName), context.AutomationId, context.RunId),
+            cancellationToken).ConfigureAwait(false);
+        return code switch
+        {
+            null => ActionResult.Done,
+            SceneRunner.ErrorSuperseded => new ActionResult(true, code),
+            _ => ActionResult.Failed(code),
+        };
+    }
+
+    public async Task<ActionResult> ActivateSceneAsync(Guid sceneId, ActionContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        await using var scope = scopes.CreateAsyncScope();
+        var scene = await scope.ServiceProvider.GetRequiredService<IControlHomeDb>().Scenes
+            .AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sceneId, cancellationToken)
+            .ConfigureAwait(false);
+        if (scene is null)
+        {
+            return ActionResult.Failed(ErrorCodes.ScenesNotFound);
+        }
+
+        // Both must allow it: the automation for itself, and the scene.
+        var results = await scenes.RunAsync(
+            scene.GetCommands(),
+            CommandPrincipal.System(context.AutomationName, context.AllowSafetyCritical && scene.AllowSafetyCritical),
+            new CommandOrigin(SceneRunner.SystemActor(context.AutomationName), context.AutomationId, context.RunId, sceneId),
+            context.Touching,
+            cancellationToken).ConfigureAwait(false);
+        return results.FirstOrDefault(r => !r.Succeeded) is { } failed ? ActionResult.Failed(failed.Code ?? ErrorCodes.CommandsFailed) : ActionResult.Done;
+    }
+
+    public Task NotifyAsync(string message, ActionContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return publisher.AutomationNotifiedAsync(
+            new AutomationNotificationDto(context.AutomationId, context.AutomationName, message, null, clock.Time.GetUtcNow()),
+            cancellationToken);
+    }
+}

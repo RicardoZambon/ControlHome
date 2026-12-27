@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using ControlHome.Application.Automations;
 using ControlHome.Application.Identity;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
@@ -72,6 +73,10 @@ public interface IHomeClient
     Task CommandStatus(CommandStatusDto status);
 
     Task SystemStatusChanged(SystemStatusDto status);
+
+    Task AutomationsChanged();
+
+    Task AutomationNotified(AutomationNotificationDto notification);
 }
 
 /// <summary><see cref="IRealtimePublisher"/> over <see cref="HomeHub"/>: every message goes to every connected user.</summary>
@@ -92,4 +97,9 @@ public sealed class HomeHubPublisher(IHubContext<HomeHub, IHomeClient> hub) : IR
 
     public Task SystemStatusChangedAsync(SystemStatusDto status, CancellationToken cancellationToken) =>
         hub.Clients.All.SystemStatusChanged(status);
+
+    public Task AutomationsChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.AutomationsChanged();
+
+    public Task AutomationNotifiedAsync(AutomationNotificationDto notification, CancellationToken cancellationToken) =>
+        hub.Clients.All.AutomationNotified(notification);
 }
