@@ -1,7 +1,11 @@
+using System.Net;
 using System.Net.Http.Json;
+using ControlHome.Application.Devices;
 using ControlHome.Application.Integrations;
+using ControlHome.Connectors.Tests.Mqtt;
 using ControlHome.Domain.Capabilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ControlHome.Api.IntegrationTests.Devices;
 
@@ -27,6 +31,51 @@ public sealed class MqttConnectorTests(DevicesApiFactory factory) : DevicesTestB
             ["host", "port", "useTls", "username", "password", "clientId", "discoveryPrefix", "zigbee2mqttBaseTopic", "tasmotaDiscovery"]);
         mqtt.ConfigFields.Where(f => f.Secret).Select(f => f.Key).ShouldBe(["password"]);
         mqtt.ConfigFields.Single(f => f.Key == "port").Schema.ShouldBeOfType<NumberSchema>().Max.ShouldBe(65535);
+    }
+
+    /// <summary>One device can hold several controls: the class it gets must not hide the one that needs the PIN.</summary>
+    [Fact]
+    public async Task A_garage_door_needs_the_step_up_whatever_else_its_device_has()
+    {
+        const string Garage = """{"device_class":"garage","command_topic":"x/garage/set","unique_id":"garage","device":{"identifiers":["x"],"name":"x"}}""";
+        const string Lock = """{"command_topic":"x/lock/set","unique_id":"lock","device":{"identifiers":["x"],"name":"x"}}""";
+        const string Blind = """{"device_class":"blind","command_topic":"x/blind/set","unique_id":"blind","device":{"identifiers":["x"],"name":"x"}}""";
+        const string Zigbee = """
+            [{"ieee_address":"0x00158d00000000aa","type":"Router","supported":true,"disabled":false,"friendly_name":"entrance","interview_completed":true,
+              "definition":{"model":"GDL-01","vendor":"Example","description":"Garage door opener with lock","exposes":[
+                {"type":"lock","features":[{"type":"binary","name":"state","property":"lock","access":7,"value_on":"LOCK","value_off":"UNLOCK"}]},
+                {"type":"cover","features":[{"type":"enum","name":"state","property":"state","access":7,"values":["OPEN","CLOSE","STOP"]}]}]}}]
+            """;
+        var broker = Factory.Services.GetRequiredService<FakeBroker>();
+        var (admin, member, _) = await SignInAllAsync();
+        foreach (var (component, id, config) in new[] { ("lock", "with_lock", Lock), ("cover", "with_lock", Garage), ("cover", "with_blind", Blind), ("cover", "with_blind", Garage) })
+        {
+            var name = config == Garage ? "garage" : "another";
+            await broker.PublishAsync($"homeassistant/{component}/{id}/{name}/config", config.Replace("\"x\"", $"\"{id}\"", StringComparison.Ordinal).Replace("x/", id + "/", StringComparison.Ordinal), retain: true);
+        }
+
+        await broker.PublishAsync("zigbee2mqtt/bridge/state", """{"state":"online"}""", retain: true);
+        await broker.PublishAsync("zigbee2mqtt/bridge/devices", Zigbee, retain: true);
+        await CreateIntegrationAsync(admin, FakeBrokerConnectorFactory.Key, """{"host":"broker.test"}""");
+        List<(string Device, Guid Endpoint)> covers = [];
+        await RecordingRealtimePublisher.WaitUntilAsync(
+            async () =>
+            {
+                var devices = await member.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct);
+                covers = [.. devices!.SelectMany(d => d.Endpoints.Where(e => e.Capabilities.Any(c => c.CapabilityId == CapabilityIds.Cover)).Select(e => (d.Name, e.Id)))];
+                return covers.Count == 4;
+            },
+            "the devices are discovered");
+
+        var answers = new List<(string Device, HttpStatusCode Status)>();
+        foreach (var (device, endpoint) in covers)
+        {
+            using var response = await SendCommandAsync(member, endpoint, CapabilityIds.Cover, "open");
+            answers.Add((device, response.StatusCode));
+        }
+
+        answers.ShouldAllBe(a => a.Status == HttpStatusCode.Forbidden);
+        broker.Published.ShouldNotContain(p => p.Topic.EndsWith("/garage/set", StringComparison.Ordinal) || p.Topic == "zigbee2mqtt/entrance/set");
     }
 
     [Fact]
