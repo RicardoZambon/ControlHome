@@ -50,6 +50,7 @@ public sealed class DeviceCommandService(
                             select new
                             {
                                 EndpointKey = endpoint.Key,
+                                endpoint.RequiresPin,
                                 DeviceId = device.Id,
                                 device.IntegrationId,
                                 device.ExternalId,
@@ -79,7 +80,7 @@ public sealed class DeviceCommandService(
             return AppError.Validation(ErrorCodes.CommandsUnsupported, "This device control has no such command.");
         }
 
-        var decision = SafetyPolicy.Evaluate(principal, command, target.DeviceClass);
+        var decision = SafetyPolicy.Evaluate(principal, command, target.DeviceClass, target.RequiresPin);
         if (decision == SafetyDecision.Forbidden)
         {
             return AppError.Forbidden(ErrorCodes.SafetyNotAllowed, "You are not allowed to send this command.");
@@ -125,7 +126,7 @@ public sealed class DeviceCommandService(
             return Duplicate();
         }
 
-        var safetyCritical = SafetyPolicy.IsGated(command, target.DeviceClass);
+        var safetyCritical = SafetyPolicy.IsGated(command, target.DeviceClass, target.RequiresPin);
         if (decision == SafetyDecision.StepUpRequired)
         {
             var userId = principal.UserId ?? throw new InvalidOperationException("A user principal needs a user id.");

@@ -66,7 +66,7 @@ public sealed class ModelTests
 
         var open = CapabilityMapping.Catalog.Single(c => c.Id == "cover").Commands.Single(c => c.Name == "open");
         open.SafetyCritical.ShouldBeFalse();
-        open.SafetyCriticalForDeviceClasses.ShouldBe(["gate", "garage"]);
+        open.SafetyCriticalForDeviceClasses.ShouldBe(["gate", "garage", "door"]);
         CapabilityMapping.Catalog.Single(c => c.Id == "lock").Commands.Single(c => c.Name == "unlock").SafetyCritical.ShouldBeTrue();
 
         var start = CapabilityMapping.Catalog.Single(c => c.Id == "applianceCycle").Commands.Single(c => c.Name == "start");

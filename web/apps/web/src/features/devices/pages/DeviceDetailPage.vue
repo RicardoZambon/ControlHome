@@ -60,6 +60,7 @@ import { useRealtimeStore } from '../../../stores/realtime'
 import { useSessionStore } from '../../../stores/session'
 import AttributesTable from '../components/AttributesTable.vue'
 import DeviceEditForm from '../components/DeviceEditForm.vue'
+import EndpointPinOption from '../components/EndpointPinOption.vue'
 import ReplaceDeviceDialog from '../components/ReplaceDeviceDialog.vue'
 import { suggestsReplace } from '../replace'
 
@@ -178,6 +179,15 @@ const headerIcon = computed<{ tone: Tone; open: boolean }>(() => {
 // --- Favorites ---------------------------------------------------------------------------------------------------------
 const favoriteBusy = ref<string | null>(null)
 
+function putEndpoint(saved: EndpointDto): void {
+  if (!device.value) return
+  device.value = {
+    ...device.value,
+    endpoints: device.value.endpoints.map((entry) => (entry.id === saved.id ? saved : entry)),
+  }
+  devices.upsertEndpoint(saved)
+}
+
 async function toggleFavorite(endpoint: EndpointDto): Promise<void> {
   if (!device.value) return
   favoriteBusy.value = endpoint.id
@@ -185,11 +195,7 @@ async function toggleFavorite(endpoint: EndpointDto): Promise<void> {
     const saved = unwrap(
       await setEndpointFavorite({ path: { id: endpoint.id }, body: { favorite: !endpoint.favorite } }),
     )
-    device.value = {
-      ...device.value,
-      endpoints: device.value.endpoints.map((entry) => (entry.id === saved.id ? saved : entry)),
-    }
-    devices.upsertEndpoint(saved)
+    putEndpoint(saved)
     toast.success(
       saved.favorite
         ? t('devices.favorite.added', { name: endpointName(device.value, saved) })
@@ -546,6 +552,13 @@ const info = computed(() => {
                   :capability="capability"
                 />
               </div>
+
+              <EndpointPinOption
+                v-if="session.isAdmin"
+                :device="summary"
+                :endpoint="endpoint"
+                @saved="putEndpoint"
+              />
             </section>
           </div>
 

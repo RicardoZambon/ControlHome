@@ -31,8 +31,8 @@ public sealed record AttributeDefinitionDto(
 /// <param name="Confirmation"><c>ackIsFinal</c> or <c>awaitState</c>.</param>
 /// <param name="TimeoutMs">Confirmation timeout; <c>null</c> uses the connector's default.</param>
 /// <param name="SafetyCritical">Always needs a step-up PIN (unlock, door opener, disarm).</param>
-/// <param name="SafetyCriticalForDeviceClasses">Device classes on which it needs a step-up PIN too (cover open on gate/garage).</param>
-/// <param name="FailSafe">The safe direction (lock, close): never gated.</param>
+/// <param name="SafetyCriticalForDeviceClasses">Device classes on which it needs a step-up PIN too (cover open on gate/garage/door).</param>
+/// <param name="FailSafe">The safe direction (lock, close, stop): never gated.</param>
 /// <param name="GateAttribute">A boolean attribute that must be true for the command to be accepted, if any.</param>
 public sealed record CommandDefinitionDto(
     string Name,

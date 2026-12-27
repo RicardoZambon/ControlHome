@@ -18,6 +18,10 @@ public sealed record UpdateEndpointRequest(string? Name, string? Icon, int? Room
 /// <summary>Adds an endpoint to (or removes it from) the dashboard's favorites (<c>PUT /api/endpoints/{id}/favorite</c>, Member).</summary>
 public sealed record SetFavoriteRequest(bool Favorite);
 
+/// <summary>Asks for the safety PIN on an endpoint, or stops asking (<c>PUT /api/endpoints/{id}/pin</c>, Admin).</summary>
+/// <param name="RequiresPin">Every command that is not fail-safe needs the PIN.</param>
+public sealed record SetEndpointPinRequest(bool RequiresPin);
+
 /// <summary>
 /// Replaces a device by another one (<c>POST /api/devices/{id}/replace</c>, Admin): the new device takes over the old one's
 /// name, room, icon, endpoint settings, favorites, placements and history; the old device is deleted.
@@ -61,5 +65,9 @@ public sealed class UpdateEndpointRequestValidator : AbstractValidator<UpdateEnd
 }
 
 public sealed class SetFavoriteRequestValidator : AbstractValidator<SetFavoriteRequest>
+{
+}
+
+public sealed class SetEndpointPinRequestValidator : AbstractValidator<SetEndpointPinRequest>
 {
 }

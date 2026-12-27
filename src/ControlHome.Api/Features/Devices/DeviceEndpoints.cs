@@ -78,6 +78,18 @@ public static class DeviceEndpoints
             .WithValidation<SetFavoriteRequest>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        endpoints.MapPut("/{id:guid}/pin", SetPinAsync)
+            .WithName("setEndpointPin")
+            .WithSummary("Asks for the safety PIN on this endpoint's commands, or stops asking.")
+            .WithDescription(
+                "With requiresPin, every command except the fail-safe ones (close, stop, lock) needs a step-up, whatever the " +
+                "device's class. Turning it off needs a step-up too: 403 safety.step_up_required, 423 safety.locked " +
+                "(retryAfterSeconds). 404 endpoints.not_found.")
+            .RequireAuthorization(AuthorizationPolicies.Admin)
+            .WithValidation<SetEndpointPinRequest>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status423Locked);
+
         endpoints.MapGet("/{id:guid}/camera/snapshot", GetSnapshotAsync)
             .WithName("getCameraSnapshot")
             .WithSummary("The camera's latest still image (an endpoint with the camera capability).")
@@ -160,6 +172,14 @@ public static class DeviceEndpoints
         DeviceAdminService devices,
         CancellationToken cancellationToken) =>
         (await devices.SetFavoriteAsync(id, request, cancellationToken)).ToHttpResult();
+
+    private static async Task<Results<Ok<EndpointDto>, ProblemHttpResult>> SetPinAsync(
+        Guid id,
+        SetEndpointPinRequest request,
+        ClaimsPrincipal user,
+        DeviceAdminService devices,
+        CancellationToken cancellationToken) =>
+        (await devices.SetPinAsync(id, request, CommandPrincipals.FromUser(user).UserId!.Value, cancellationToken)).ToHttpResult();
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> GetSnapshotAsync(
         Guid id,

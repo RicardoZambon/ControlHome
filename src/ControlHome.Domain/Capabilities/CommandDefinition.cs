@@ -55,7 +55,7 @@ public sealed record ExpectedState(string Attribute, IReadOnlyList<StateValue> C
 /// <c>alarmPanel.disarm</c>. Commands that are critical only for some device classes use
 /// <see cref="SafetyCriticalForDeviceClasses"/>; ask <see cref="IsSafetyCriticalFor"/>.
 /// </param>
-/// <param name="FailSafe">The safe direction (<c>lock.lock</c>, <c>cover.close</c>): never gated by the safety policy.</param>
+/// <param name="FailSafe">The safe direction (<c>lock.lock</c>, <c>cover.close</c>, <c>cover.stop</c>): never gated by the safety policy.</param>
 public sealed record CommandDefinition(
     string Name,
     IReadOnlyList<ArgumentDefinition> Arguments,

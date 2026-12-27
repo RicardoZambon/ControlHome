@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using ControlHome.Application.Devices;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Security;
 using ControlHome.Domain.Capabilities;
@@ -48,6 +49,50 @@ public sealed class SafetyTests(DevicesApiFactory factory) : DevicesTestBase(fac
             var unlocked = await SendAcceptedAsync(client, door, CapabilityIds.Lock, "unlock");
             await Factory.Realtime.WaitForCommandAsync(unlocked, CommandStatuses.Confirmed);
         }
+    }
+
+    [Fact]
+    public async Task An_admin_can_ask_for_the_pin_on_any_control_and_needs_the_pin_to_stop_asking()
+    {
+        var (admin, member, _) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin);
+        var plug = MainEndpoint(DeviceOfClass(await WaitForDevicesAsync(member, 5), DeviceClasses.Outlet)).Id;
+        var url = $"/api/endpoints/{plug}/pin";
+        await SendAcceptedAsync(member, plug, CapabilityIds.Switch, "toggle");
+
+        using (var refused = await member.PutAsJsonAsync(url, new SetEndpointPinRequest(true), Ct))
+        {
+            await refused.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "auth.forbidden");
+        }
+
+        using (var on = await admin.PutAsJsonAsync(url, new SetEndpointPinRequest(true), Ct))
+        {
+            await on.ShouldHaveStatusAsync(HttpStatusCode.OK);
+            (await on.Content.ReadFromJsonAsync<EndpointDto>(Ct))!.RequiresPin.ShouldBeTrue();
+        }
+
+        using (var command = await SendCommandAsync(member, plug, CapabilityIds.Switch, "toggle"))
+        {
+            await command.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "safety.step_up_required");
+        }
+
+        await SetPinAndStepUpAsync(member);
+        await SendAcceptedAsync(member, plug, CapabilityIds.Switch, "toggle");
+
+        // A session alone does not take the protection away.
+        using (var off = await admin.PutAsJsonAsync(url, new SetEndpointPinRequest(false), Ct))
+        {
+            await off.ShouldBeProblemAsync(HttpStatusCode.Forbidden, "safety.step_up_required");
+        }
+
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        using (var off = await admin.PutAsJsonAsync(url, new SetEndpointPinRequest(false), Ct))
+        {
+            await off.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        await SendAcceptedAsync(member, plug, CapabilityIds.Switch, "toggle");
+        (await AuditEntriesAsync("endpoints.pin_changed")).Count.ShouldBe(2);
     }
 
     [Fact]

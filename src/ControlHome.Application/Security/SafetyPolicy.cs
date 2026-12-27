@@ -28,14 +28,17 @@ public enum SafetyDecision
 /// </summary>
 public static class SafetyPolicy
 {
-    /// <summary>Whether <paramref name="command"/> on a device of class <paramref name="deviceClass"/> needs the safety rules.</summary>
-    public static bool IsGated(CommandDefinition command, string? deviceClass)
+    /// <summary>
+    /// Whether <paramref name="command"/> needs the safety rules: by itself, on a device of class
+    /// <paramref name="deviceClass"/>, or because an Admin asked for the PIN on this control (<paramref name="requiresPin"/>).
+    /// </summary>
+    public static bool IsGated(CommandDefinition command, string? deviceClass, bool requiresPin)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return !command.FailSafe && command.IsSafetyCriticalFor(deviceClass);
+        return !command.FailSafe && (requiresPin || command.IsSafetyCriticalFor(deviceClass));
     }
 
-    public static SafetyDecision Evaluate(CommandPrincipal principal, CommandDefinition command, string? deviceClass)
+    public static SafetyDecision Evaluate(CommandPrincipal principal, CommandDefinition command, string? deviceClass, bool requiresPin)
     {
         ArgumentNullException.ThrowIfNull(principal);
         ArgumentNullException.ThrowIfNull(command);
@@ -45,7 +48,7 @@ public static class SafetyPolicy
             return SafetyDecision.Forbidden;
         }
 
-        if (!IsGated(command, deviceClass))
+        if (!IsGated(command, deviceClass, requiresPin))
         {
             return SafetyDecision.Allowed;
         }

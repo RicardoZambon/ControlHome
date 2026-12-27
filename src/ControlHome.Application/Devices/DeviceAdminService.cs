@@ -4,6 +4,7 @@ using ControlHome.Application.Auditing;
 using ControlHome.Application.Common;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
+using ControlHome.Application.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControlHome.Application.Devices;
@@ -17,6 +18,7 @@ public sealed class DeviceAdminService(
     DeviceQueryService queries,
     IDeviceInventoryAdmin inventory,
     IRuntimeStatus runtimeStatus,
+    SafetyGrantStore grants,
     IRealtimePublisher publisher,
     IAuditLog auditLog)
 {
@@ -165,6 +167,47 @@ public sealed class DeviceAdminService(
             await db.SaveChangesAsync(cancellationToken);
             await auditLog.WriteAsync(
                 new AuditEvent(AuditActions.EndpointFavoriteChanged, EndpointTarget, IdOf(id), new { request.Favorite }),
+                cancellationToken);
+            await publisher.DevicesChangedAsync(cancellationToken);
+        }
+
+        return await EndpointDtoAsync(endpoint.DeviceId, id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asks for the safety PIN on an endpoint, or stops asking. Stopping uses a step-up grant of <paramref name="userId"/>:
+    /// a session alone must not be able to take a protection away and then open. Errors: 404
+    /// <c>endpoints.not_found</c>; 403 <c>safety.step_up_required</c>; 423 <c>safety.locked</c>.
+    /// </summary>
+    public async Task<Result<EndpointDto>> SetPinAsync(Guid id, SetEndpointPinRequest request, Guid userId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var endpoint = await db.Endpoints.SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+        if (endpoint is null)
+        {
+            return EndpointNotFound();
+        }
+
+        if (endpoint.RequiresPin != request.RequiresPin)
+        {
+            if (!request.RequiresPin)
+            {
+                if (grants.LockedFor(userId) is { } locked)
+                {
+                    return StepUpService.Locked(locked);
+                }
+
+                if (!grants.TryConsume(userId))
+                {
+                    return AppError.Forbidden(ErrorCodes.SafetyStepUpRequired, "Confirm with your safety PIN first.");
+                }
+            }
+
+            endpoint.RequiresPin = request.RequiresPin;
+            await db.SaveChangesAsync(cancellationToken);
+            await auditLog.WriteAsync(
+                new AuditEvent(AuditActions.EndpointPinChanged, EndpointTarget, IdOf(id), new { request.RequiresPin }),
                 cancellationToken);
             await publisher.DevicesChangedAsync(cancellationToken);
         }
