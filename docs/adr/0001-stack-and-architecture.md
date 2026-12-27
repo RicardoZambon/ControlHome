@@ -48,7 +48,7 @@ Facts from research (October 2026) that constrain the choices:
    for state/events/availability), plus generic MQTT. Sidecars only where a mature open implementation exists (go2rtc
    for cameras, matterjs-server for Matter). **No Home Assistant dependency**; Home Assistant's MQTT discovery format is
    accepted for intake only. A built-in Simulated connector drives development, demos and E2E tests.
-5. **Own automation engine and scheduler** (Home Assistant semantics, built on Cronos + SunCalcNet) instead of
+5. **Own automation engine and scheduler** (Home Assistant semantics) instead of
    Quartz 4 or an external rules engine.
 6. **Delivery: one multi-arch Docker image** (`linux/amd64` + `linux/arm64`, chiseled non-root runtime, digest-pinned
    bases) with production compose on the host network, an Umbrel community app in a separate store repo, and GitHub

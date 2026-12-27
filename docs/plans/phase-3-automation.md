@@ -33,6 +33,10 @@ Nobody reviewed these before the build. Each one can be changed later.
 | Who may do what | Admins edit and switch on or off. Members run. Viewers read. | Same split as devices. |
 | PIN when saving | Every save with "allow safety-critical commands" on needs the PIN. One PIN covers one save or one run. | A later edit could point to another door. |
 | Backup | Scenes and automations are in the backup (format version 2; version 1 still imports). Safety permission is removed on import, and those automations are imported switched off. | An edited backup file must not grant it. |
+| When a safety permission ends | It ends when a device is replaced or changes class, or when a used scene gets another safety-critical command. The page then says that permission is needed. | The Admin allowed what they saw, not what it became later. |
+| Already in the wanted state | For a scene or automation, the vendor's "accepted" is enough. Safety-critical commands still wait for the device's report. | Many devices report nothing when nothing changes, and the run would stop. |
+| Import into a used home | Import still needs a home without devices. Scenes and automations left there are replaced. | They would point to devices that are gone. |
+| Phone tab bar | The profile moved to the menu. | Six tabs did not fit in Portuguese. |
 | Run history | The last 50 runs and the last 20 "conditions not met" results of each automation. | Small and enough to debug. |
 
 ## Behaviour
@@ -47,24 +51,35 @@ Nobody reviewed these before the build. Each one can be changed later.
   change.
 - **Threshold:** runs when the value crosses into the range, not on every value inside it.
 - **"For" time:** the state must hold for that time. After a restart, a state wait continues from when the state last
-  changed. A threshold wait needs a new crossing, because the start of the old one is not known.
+  changed. A threshold wait needs a new crossing, because the start of the old one is not known. A wait that would have
+  ended while the app was down is a missed trigger, so it is not replayed.
+- **Button presses:** a press that arrives more than one minute late is ignored.
+- **Clock moved back:** when the clock goes back more than one minute, times are planned again from the new time.
 - **Modes:** `single` ignores a trigger while a run is active. `restart` stops the active run and starts again.
 - **Restart of the app:** runs that were active are marked as interrupted. They do not continue.
 - **Loop protection:** a run caused by another run is one level deeper. A run deeper than 5 is refused. More than 30 runs
   in one minute switch the automation off, with a message and an audit entry.
 - **Cause of a change:** a change on a device counts as caused by a run for 30 seconds after that run sent it a command.
+  Button presses do not count, because no command can press a button.
+
+## Known limits
+
+- A loop whose steps take longer than 30 seconds each is not seen as a loop. Below 30 runs a minute it goes on.
+- A person who changes a device within 30 seconds of a run counts as part of that run's chain.
+- A PIN is used up even when the run is then refused, for example because one is already active.
+- "Notify" reaches only people with ControlHome open.
 
 ## Tasks
 
-- [ ] **A. Domain:** definition records (triggers, conditions, actions), entities, JSON.
-- [ ] **B. Engine** (`ControlHome.Automation`, references Domain only): sun times, schedule, matching, conditions, runs,
+- [x] **A. Domain:** definition records (triggers, conditions, actions), entities, JSON.
+- [x] **B. Engine** (`ControlHome.Automation`, references Domain only): sun times, schedule, matching, conditions, runs,
   loop protection. Tests first, with a fake clock.
-- [ ] **C. Persistence:** tables, migration, run recorder with pruning, reset, backup, device replace.
-- [ ] **D. Runtime:** ports over the state cache and `DeviceCommandService`, start and stop with the lease.
-- [ ] **E. API:** scenes, automations, run, runs; roles, PIN, validation; integration tests.
-- [ ] **F. Web:** lists, scene and automation builder, templates, run trace, messages; en and pt-BR; unit tests.
-- [ ] **G. E2E:** `sunset-automation` with the test clock; screenshots.
-- [ ] **H. Review:** independent bug review, fixes, docs.
+- [x] **C. Persistence:** tables, migration, run recorder with pruning, reset, backup, device replace.
+- [x] **D. Runtime:** ports over the state cache and `DeviceCommandService`, start and stop with the lease.
+- [x] **E. API:** scenes, automations, run, runs; roles, PIN, validation; integration tests.
+- [x] **F. Web:** lists, scene and automation builder, templates, run trace, messages; en and pt-BR; unit tests.
+- [x] **G. E2E:** `sunset-automation` with the test clock; screenshots.
+- [x] **H. Review:** independent bug review, fixes, docs.
 
 ## Review focus
 
