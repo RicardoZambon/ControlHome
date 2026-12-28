@@ -3,9 +3,14 @@ using System.Net.Http.Json;
 using ControlHome.Api.IntegrationTests.Floors;
 using ControlHome.Application.Devices;
 using ControlHome.Application.Placements;
+using ControlHome.Connectors.Abstractions;
+using ControlHome.Domain.Auditing;
+using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
+using ControlHome.Infrastructure.Devices;
 using ControlHome.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ControlHome.Api.IntegrationTests.Devices;
 
@@ -150,6 +155,115 @@ public sealed class DeviceReplaceTests(DevicesApiFactory factory) : DevicesTestB
 
         Task RetireAsync(bool retired) => QueryDbAsync(
             db => db.EndpointCapabilities.Where(c => c.EndpointId == control).ExecuteUpdateAsync(s => s.SetProperty(c => c.Retired, retired), Ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_same_hardware_asks_for_the_pin_also_when_its_controls_come_one_by_one(bool inSteps)
+    {
+        var (admin, _, viewer) = await SignInAllAsync();
+        var one = await CreateIntegrationAsync(admin);
+        var two = await CreateIntegrationAsync(admin);
+        await ReportAsync(one.Id, Relay("gate-1", "02:00:00:00:00:01", "l1", "l2"));
+        await SetPinOptionAsync(admin, Control(await FindAsync(viewer, one.Id), "l2"), true);
+        if (inSteps)
+        {
+            await ReportAsync(two.Id, Relay("gate-2", "02:00:00:00:00:01", "l1"));
+        }
+
+        await ReportAsync(two.Id, Relay("gate-2", "02:00:00:00:00:01", "l1", "l2"));
+        var gate = Control(await FindAsync(viewer, two.Id), "l2");
+        gate.RequiresPin.ShouldBeTrue();
+        (await AuditEntriesAsync("endpoints.pin_changed")).ShouldContain(e => e.TargetId == gate.Id.ToString() && e.ActorType == AuditActorType.System);
+
+        // What an Admin turns off stays off when the device reports the same again.
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        await SetPinOptionAsync(admin, gate, false);
+        await ReportAsync(two.Id, Relay("gate-2", "02:00:00:00:00:01", "l1"));
+        await ReportAsync(two.Id, Relay("gate-2", "02:00:00:00:00:01", "l1", "l2"));
+        Control(await FindAsync(viewer, two.Id), "l2").RequiresPin.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_protected_control_that_gets_another_identifier_still_asks_for_the_pin()
+    {
+        var (admin, _, viewer) = await SignInAllAsync();
+        var one = await CreateIntegrationAsync(admin);
+        await ReportAsync(one.Id, Relay("gate-1", "02:00:00:00:00:01", "l1"));
+        await SetPinOptionAsync(admin, Control(await FindAsync(viewer, one.Id), "l1"), true);
+
+        await ReportAsync(one.Id, Relay("gate-1", "02:00:00:00:00:01", "relay_1"));
+
+        Control(await FindAsync(viewer, one.Id), "relay_1").RequiresPin.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task While_a_protected_control_is_missing_the_whole_device_asks_until_an_admin_decides()
+    {
+        var (admin, _, viewer) = await SignInAllAsync();
+        var one = await CreateIntegrationAsync(admin);
+        var two = await CreateIntegrationAsync(admin);
+        await ReportAsync(one.Id, Relay("gate-1", "02:00:00:00:00:01", "l1", "l2"));
+        var old = await FindAsync(viewer, one.Id);
+        await SetPinOptionAsync(admin, Control(old, "l2"), true);
+        await SendAsync(null);
+
+        // The gate may be "l1" now, a control the app already knew.
+        await ReportAsync(one.Id, Relay("gate-1", "02:00:00:00:00:01", "l1"));
+        await SendAsync("safety.step_up_required");
+
+        await ReportAsync(two.Id, Relay("gate-9", "02:00:00:00:00:09", "l1"));
+        var next = await FindAsync(viewer, two.Id);
+        using (var refused = await admin.PostAsJsonAsync($"/api/devices/{old.Id}/replace", new ReplaceDeviceRequest(next.Id), Ct))
+        {
+            await refused.ShouldBeProblemAsync(HttpStatusCode.Conflict, "devices.replace_loses_pin");
+        }
+
+        await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
+        await SetPinOptionAsync(admin, Control(old, "l2"), false);
+        await SendAsync(null);
+        using var replaced = await admin.PostAsJsonAsync($"/api/devices/{old.Id}/replace", new ReplaceDeviceRequest(next.Id), Ct);
+        await replaced.ShouldHaveStatusAsync(HttpStatusCode.OK);
+
+        // The simulated integration does not know this device, so a command that needs no PIN is accepted or fails later.
+        async Task SendAsync(string? code)
+        {
+            using var response = await SendCommandAsync(admin, Control(old, "l1").Id, CapabilityIds.Switch, "turnOn");
+            if (code is null)
+            {
+                response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
+                return;
+            }
+
+            await response.ShouldBeProblemAsync(HttpStatusCode.Forbidden, code);
+        }
+    }
+
+    private static DiscoveredDevice Relay(string id, string mac, params string[] keys) => new(
+        id,
+        "Gate relay",
+        DeviceClasses.Switch,
+        null,
+        null,
+        null,
+        null,
+        new Dictionary<string, string> { ["mac"] = mac },
+        null,
+        [.. keys.Select(k => new DiscoveredEndpoint(k, null, [CapabilityBinding.Of(CapabilityIds.Switch)]))]);
+
+    private Task ReportAsync(Guid integration, DiscoveredDevice device) =>
+        Factory.Services.GetRequiredService<IDeviceInventory>().UpsertAsync(integration, device, Ct);
+
+    private static async Task<DeviceSummaryDto> FindAsync(HttpClient client, Guid integration) =>
+        (await client.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Single(d => d.IntegrationId == integration && d.Name == "Gate relay");
+
+    private static EndpointDto Control(DeviceSummaryDto device, string key) => device.Endpoints.Single(e => e.Key == key);
+
+    private static async Task SetPinOptionAsync(HttpClient admin, EndpointDto control, bool requiresPin)
+    {
+        using var saved = await admin.PutAsJsonAsync($"/api/endpoints/{control.Id}/pin", new SetEndpointPinRequest(requiresPin), Ct);
+        await saved.ShouldHaveStatusAsync(HttpStatusCode.OK);
     }
 
     [Fact]

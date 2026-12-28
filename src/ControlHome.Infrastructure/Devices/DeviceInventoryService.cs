@@ -2,9 +2,11 @@ using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using ControlHome.Application.Abstractions;
+using ControlHome.Application.Auditing;
 using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
 using ControlHome.Connectors.Abstractions;
+using ControlHome.Domain.Auditing;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.Persistence;
@@ -106,17 +108,34 @@ public sealed partial class DeviceInventoryService(
                 target.IsOrphaned = false;
             }
 
+            var controls = PinProtection.ControlsOf(target);
             MergeEndpoints(target, device, bindings);
-            var asksForPin = existing is null && PinProtection.TakeOver(target, await ProtectedAsync(db, cancellationToken).ConfigureAwait(false));
+            var asking = PinProtection.ControlsOf(target).IsSubsetOf(controls)
+                ? []
+                : PinProtection.TakeOver(target, controls, await ProtectedAsync(db, cancellationToken).ConfigureAwait(false));
+            foreach (var endpoint in asking)
+            {
+                db.AuditLog.Add(new AuditLogEntry
+                {
+                    OccurredAtUtc = clock.Time.GetUtcNow(),
+                    ActorType = AuditActorType.System,
+                    Action = AuditActions.EndpointPinChanged,
+                    TargetType = DeviceAdminService.EndpointTarget,
+                    TargetId = endpoint.Id.ToString("D", CultureInfo.InvariantCulture),
+                    DetailsJson = """{"requiresPin":true,"automatic":true}""",
+                });
+            }
+
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             registry.Register(target);
             if (existing is null)
             {
                 LogImported(integrationId, device.ExternalId, target.Id);
-                if (asksForPin)
-                {
-                    LogAsksForPin(target.Id);
-                }
+            }
+
+            foreach (var endpoint in asking)
+            {
+                LogAsksForPin(target.Id, endpoint.Key);
             }
         }
         finally
@@ -675,8 +694,8 @@ public sealed partial class DeviceInventoryService(
     [LoggerMessage(Level = LogLevel.Information, Message = "Integration {IntegrationId} imported device {ExternalId} as {DeviceId}")]
     private partial void LogImported(Guid integrationId, string externalId, Guid deviceId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Device {DeviceId} asks for the safety PIN, like the same hardware in another integration")]
-    private partial void LogAsksForPin(Guid deviceId);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The new control {Endpoint} of device {DeviceId} asks for the safety PIN, because the device or the same hardware in another integration has a control that does")]
+    private partial void LogAsksForPin(Guid deviceId, string endpoint);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Integration {IntegrationId} no longer reports device {ExternalId}: orphaned")]
     private partial void LogOrphaned(Guid integrationId, string externalId);

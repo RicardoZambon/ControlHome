@@ -26,31 +26,57 @@ public static class PinProtection
         return oldDevice.Endpoints.Any(e => e.RequiresPin && (PairOf(e, oldDevice, newDevice) is not { } pair || !IsReported(pair)));
     }
 
-    /// <summary>
-    /// A device seen for the first time is hardware that another integration already has: its controls ask for the PIN like
-    /// that one's. When it is not clear which control is the protected one, all of them ask.
-    /// </summary>
-    /// <returns>Whether a control asks for the PIN now.</returns>
-    public static bool TakeOver(Device created, IEnumerable<Device> known)
+    /// <summary>The keys of the endpoints that can be commanded, also when they are not reported at the moment.</summary>
+    public static IReadOnlySet<string> ControlsOf(Device device)
     {
-        ArgumentNullException.ThrowIfNull(created);
+        ArgumentNullException.ThrowIfNull(device);
+        return device.Endpoints.Where(IsControl).Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Controls that a device did not have before ask for the PIN when they may be a protected one under another name: this
+    /// device has a control that asks for it, or the same hardware in another integration has. With a clear counterpart there
+    /// only that control asks; otherwise all the new ones do. Controls the device already had keep what the Admin chose.
+    /// </summary>
+    /// <param name="before">The device's <see cref="ControlsOf"/> before it was reported.</param>
+    /// <param name="known">Devices with a control that asks for the PIN.</param>
+    /// <returns>The controls that ask for the PIN from now on.</returns>
+    public static IReadOnlyList<Endpoint> TakeOver(Device device, IReadOnlySet<string> before, IEnumerable<Device> known)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(known);
-        var keys = KeysOf(created);
-        var changed = false;
-        foreach (var twin in known.Where(d => d.IntegrationId != created.IntegrationId && KeysOf(d).Overlaps(keys)))
+        var added = device.Endpoints.Where(e => IsControl(e) && !before.Contains(e.Key)).ToList();
+        var asking = new HashSet<Endpoint>();
+        if (device.Endpoints.Any(e => e.RequiresPin))
+        {
+            asking.UnionWith(added);
+        }
+
+        var keys = KeysOf(device);
+        foreach (var twin in known.Where(d => d.IntegrationId != device.IntegrationId && KeysOf(d).Overlaps(keys)))
         {
             foreach (var endpoint in twin.Endpoints.Where(e => e.RequiresPin))
             {
-                foreach (var target in PairOf(endpoint, twin, created) is { } pair ? [pair] : created.Endpoints)
+                if (PairOf(endpoint, twin, device) is { } pair && IsControl(pair) && IsReported(pair))
                 {
-                    target.RequiresPin = true;
-                    changed = true;
+                    asking.UnionWith(added.Where(e => e == pair));
+                }
+                else
+                {
+                    asking.UnionWith(added);
                 }
             }
         }
 
+        var changed = asking.Where(e => !e.RequiresPin).ToList();
+        changed.ForEach(e => e.RequiresPin = true);
         return changed;
     }
+
+    /// <summary>It has a command that the option would add the PIN to.</summary>
+    private static bool IsControl(Endpoint endpoint) =>
+        endpoint.Capabilities.Any(c => EndpointCapability.ResolveDefinition(c.CapabilityId, c.GenericDefinitionJson)?.Commands.Any(x => !x.FailSafe) == true);
 
     private static bool IsReported(Endpoint endpoint) => endpoint.Capabilities.Any(c => !c.Retired);
 

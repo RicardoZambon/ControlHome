@@ -8,6 +8,7 @@ import {
 import {
   Alert,
   AlertDescription,
+  AlertTitle,
   Button,
   Dialog,
   DialogScrollContent,
@@ -37,6 +38,7 @@ import {
   SearchX,
   Star,
   Unlink,
+  TriangleAlert,
 } from '@lucide/vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -144,6 +146,12 @@ const room = computed(() => {
 const canFavorite = computed(() => session.hasRole('Admin', 'Member'))
 /** The endpoints still reported: one its integration dropped (all capabilities retired) only stays in the history. */
 const shownEndpoints = computed(() => liveEndpoints(device.value?.endpoints ?? []))
+/** Controls that are gone but still ask for the PIN: then every control of the device does (the server decides). */
+const lostEndpoints = computed(() =>
+  (device.value?.endpoints ?? []).filter(
+    (endpoint) => endpoint.requiresPin && !shownEndpoints.value.includes(endpoint),
+  ),
+)
 const multiple = computed(() => shownEndpoints.value.length > 1)
 
 const endpointViews = computed(() =>
@@ -457,6 +465,18 @@ const info = computed(() => {
         </TabsContent>
 
         <TabsContent value="controls" class="mt-0">
+          <section v-if="session.isAdmin && lostEndpoints.length > 0" class="mb-8" data-slot="lost-pin">
+            <Alert>
+              <TriangleAlert />
+              <AlertTitle>{{ t('devices.pin.lostTitle') }}</AlertTitle>
+              <AlertDescription>{{ t('devices.pin.lostText') }}</AlertDescription>
+            </Alert>
+            <template v-for="endpoint in lostEndpoints" :key="endpoint.id">
+              <h2 class="mt-4 truncate font-medium">{{ endpointName(device, endpoint) }}</h2>
+              <EndpointPinOption :device="summary" :endpoint="endpoint" @saved="putEndpoint" />
+            </template>
+          </section>
+
           <!-- Endpoints and their controls -->
           <div class="grid gap-12">
             <section

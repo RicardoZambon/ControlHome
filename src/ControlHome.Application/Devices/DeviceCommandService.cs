@@ -50,7 +50,9 @@ public sealed class DeviceCommandService(
                             select new
                             {
                                 EndpointKey = endpoint.Key,
-                                endpoint.RequiresPin,
+                                // A control that asks for the PIN and is not reported any more may be any of the others now.
+                                RequiresPin = endpoint.RequiresPin
+                                    || device.Endpoints.Any(e => e.RequiresPin && e.Capabilities.All(c => c.Retired)),
                                 DeviceId = device.Id,
                                 device.IntegrationId,
                                 device.ExternalId,

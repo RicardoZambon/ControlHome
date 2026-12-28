@@ -43,7 +43,7 @@ public sealed class PinProtectionTests
         known.Endpoints[0].RequiresPin = true;
         var again = Relay("02-00-00-00-00-01", key);
 
-        PinProtection.TakeOver(again, [Relay("02:00:00:00:00:09", "main"), known]).ShouldBeTrue();
+        TakeOver(again, [], Relay("02:00:00:00:00:09", "main"), known).ShouldBe([key]);
         again.Endpoints[0].RequiresPin.ShouldBeTrue();
     }
 
@@ -54,12 +54,10 @@ public sealed class PinProtectionTests
         known.Endpoints[1].RequiresPin = true;
 
         var same = Relay(Mac, "l1", "l2");
-        PinProtection.TakeOver(same, [known]);
-        same.Endpoints.Select(e => e.RequiresPin).ShouldBe([false, true]);
+        TakeOver(same, [], known).ShouldBe(["l2"]);
 
         var renamed = Relay(Mac, "relay_1", "relay_2");
-        PinProtection.TakeOver(renamed, [known]);
-        renamed.Endpoints.ShouldAllBe(e => e.RequiresPin);
+        TakeOver(renamed, [], known).ShouldBe(["relay_1", "relay_2"]);
     }
 
     [Fact]
@@ -72,10 +70,36 @@ public sealed class PinProtectionTests
 
         foreach (var device in new[] { Relay("02:00:00:00:00:09", "main"), Relay(null, "main"), neighbour })
         {
-            PinProtection.TakeOver(device, [known]).ShouldBeFalse();
+            TakeOver(device, [], known).ShouldBeEmpty();
             device.Endpoints[0].RequiresPin.ShouldBeFalse();
         }
     }
+
+    [Fact]
+    public void A_control_that_comes_later_asks_and_what_the_admin_turned_off_stays_off()
+    {
+        var known = Relay(Mac, "l1", "l2");
+        known.Endpoints[1].RequiresPin = true;
+        var device = Relay(Mac, "l1", "l2");
+
+        TakeOver(device, ["l1"], known).ShouldBe(["l2"]);
+        device.Endpoints[1].RequiresPin = false;
+        TakeOver(device, ["l1", "l2"], known).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_new_control_of_a_device_with_a_protected_one_asks_but_a_new_sensor_does_not()
+    {
+        var device = Relay(null, "l1", "relay_1", "power");
+        device.Endpoints[0].RequiresPin = true;
+        device.Endpoints[2].Capabilities[0].CapabilityId = CapabilityIds.Presence;
+
+        TakeOver(device, ["l1"]).ShouldBe(["relay_1"]);
+        device.Endpoints[2].RequiresPin.ShouldBeFalse();
+    }
+
+    private static IEnumerable<string> TakeOver(Device device, string[] before, params Device[] known) =>
+        PinProtection.TakeOver(device, before.ToHashSet(), known).Select(e => e.Key);
 
     private static Device Relay(string? mac, params string[] keys) => new()
     {
