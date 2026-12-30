@@ -326,6 +326,20 @@ describe('checks before saving', () => {
     expect(draftIsCritical(facts(), turnOn)).toBe(false)
     expect(draftIsCritical(facts({ endpoints: pinned }), turnOn)).toBe(true)
 
+    // The protected control is gone: every other control of its device needs the approval.
+    const beside = (retired: boolean) => {
+      const other = {
+        ...plug.endpoint,
+        id: 'e-other',
+        requiresPin: true,
+        capabilities: plug.endpoint.capabilities.map((capability) => ({ ...capability, retired })),
+      }
+      const device = { ...plug.device, endpoints: [...plug.device.endpoints, other] }
+      return facts({ endpoints: new Map([[plug.endpoint.id, { ...plug, device }]]) })
+    }
+    expect(draftIsCritical(beside(false), turnOn)).toBe(false)
+    expect(draftIsCritical(beside(true), turnOn)).toBe(true)
+
     const scenes = new Map([['s1', { id: 's1', safetyCritical: true } as SceneDto]])
     const scene = valid({ actions: [item({ type: 'scene' as const, sceneId: 's1' })] })
     expect(draftIsCritical(facts({ scenes }), scene)).toBe(true)

@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   sendCommand: vi.fn(),
   setEndpointFavorite: vi.fn(),
   setEndpointPin: vi.fn(),
+  replaceDevice: vi.fn(),
   getAttributeHistory: vi.fn(),
   listEnergyHourly: vi.fn(),
 }))
@@ -377,6 +378,82 @@ describe('device page', () => {
     // Power sits in the brightness card's header.
     expect(member.wrapper.find('[data-capability="level"] [data-slot="power-toggle"]').exists()).toBe(true)
     member.wrapper.unmount()
+  })
+
+  it.each([
+    ['en', 'Turn that option off first'],
+    ['pt-BR', 'Desligue essa opção primeiro'],
+  ] as const)('replacing a device warns when the PIN option could get lost (%s)', async (locale, refusal) => {
+    signedIn('Admin', locale)
+    const [light, plug] = basicHome()
+    const show = async (change: Partial<DeviceSummaryDto>, requiresPin: boolean) => {
+      const old = { ...plug!, ...change, endpoints: plug!.endpoints.map((e) => ({ ...e, requiresPin })) }
+      api.getDevice.mockResolvedValue(ok(detail(old)))
+      const { wrapper } = await open(`/devices/${old.id}`, locale)
+      await wrapper.get('[data-slot="replace-device"]').trigger('click')
+      await flushPromises()
+      return wrapper
+    }
+    const warning = () => document.querySelector('[data-slot="replace-pin-warning"]')
+
+    for (const [change, requiresPin] of [
+      [{ possibleDuplicateIds: [light!.id] }, false],
+      [{ isOrphaned: true }, true],
+    ] as const) {
+      const quiet = await show({ ...change } as Partial<DeviceSummaryDto>, requiresPin)
+      expect(warning()).toBeNull()
+      quiet.unmount()
+    }
+
+    const wrapper = await show({ possibleDuplicateIds: [light!.id] }, true)
+    expect(warning()!.textContent).toContain('Simulated home')
+    api.replaceDevice.mockResolvedValue({
+      data: undefined,
+      error: { code: 'devices.replace_loses_pin', status: 409 },
+      response: new Response(null, { status: 409 }),
+    })
+    document.querySelector<HTMLElement>(`[data-candidate="${light!.id}"] [role="radio"]`)!.click()
+    await flushPromises()
+    document.querySelector<HTMLElement>('[data-slot="replace-confirm"]')!.click()
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(refusal)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ['en', 'is gone'],
+    ['pt-BR', 'sumiu'],
+  ] as const)('Admins find the option of a control that is gone (%s)', async (locale, title) => {
+    const plug = basicHome()[1]!
+    const main = plug.endpoints[0]!
+    const gone = {
+      ...main,
+      id: 'e-gone',
+      key: 'l2',
+      name: 'Gate',
+      requiresPin: true,
+      capabilities: main.capabilities.map((capability) => ({ ...capability, retired: true })),
+    }
+    api.getDevice.mockResolvedValue(ok(detail({ ...plug, endpoints: [main, gone] })))
+    signedIn('Member', locale)
+    const member = await open(`/devices/${plug.id}`, locale)
+    expect(member.wrapper.find('[data-slot="lost-pin"]').exists()).toBe(false)
+    member.wrapper.unmount()
+
+    signedIn('Admin', locale)
+    const { wrapper } = await open(`/devices/${plug.id}`, locale)
+    const lost = wrapper.get('[data-slot="lost-pin"]')
+    expect(lost.text()).toContain(title)
+    expect(lost.text()).toContain('Gate')
+    api.setEndpointPin.mockResolvedValueOnce(ok({ ...gone, requiresPin: false }))
+    await lost.get('[role="switch"]').trigger('click')
+    await flushPromises()
+    expect(api.setEndpointPin).toHaveBeenLastCalledWith({
+      path: { id: 'e-gone' },
+      body: { requiresPin: false },
+    })
+    expect(wrapper.find('[data-slot="lost-pin"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('Admins ask for the PIN on a control, and confirm with the PIN to stop asking', async () => {

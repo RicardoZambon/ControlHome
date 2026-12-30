@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { replaceDevice, type DeviceDetailDto } from '@controlhome/api-client'
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Badge,
   Button,
   DialogDescription,
@@ -13,7 +16,7 @@ import {
   RadioGroupItem,
   cn,
 } from '@controlhome/ui'
-import { ArrowRight, Search } from '@lucide/vue'
+import { ArrowRight, Search, ShieldAlert } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormAlert from '../../../components/FormAlert.vue'
@@ -49,6 +52,11 @@ const candidates = computed(() => {
   )
 })
 const chosen = computed(() => devices.devicesById.get(selected.value))
+
+/** It may be reported again, as a new device. */
+const mayComeBack = computed(
+  () => !props.device.isOrphaned && props.device.endpoints.some((endpoint) => endpoint.requiresPin),
+)
 
 function integrationName(integrationId: string): string {
   return devices.integrationsById.get(integrationId)?.name ?? ''
@@ -152,6 +160,14 @@ async function confirm(): Promise<void> {
       <span class="font-medium">{{ chosen.name }}</span>
       <span class="w-full text-xs text-muted-foreground">{{ t('devices.replace.summary') }}</span>
     </p>
+
+    <Alert v-if="mayComeBack" data-slot="replace-pin-warning">
+      <ShieldAlert />
+      <AlertTitle>{{ t('devices.replace.pinTitle') }}</AlertTitle>
+      <AlertDescription>{{
+        t('devices.replace.pinText', { integration: device.integrationName })
+      }}</AlertDescription>
+    </Alert>
 
     <DialogFooter>
       <Button type="button" variant="outline" :disabled="busy" @click="emit('cancel')">{{

@@ -18,6 +18,7 @@
   "delete": {
     "title": "Remove {name}?",
     "description": "It has no devices. | Its device goes with it, including its history. | Its {count} devices go with it, including their history.",
+    "pinText": "Some of these devices ask for the safety PIN. If you add the integration again, turn that option on again.",
     "confirm": "Remove integration",
     "done": "{name} removed."
   },

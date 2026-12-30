@@ -180,6 +180,14 @@ async function setEnabled(enabled: boolean): Promise<void> {
 
 // --- Remove --------------------------------------------------------------------------------------------------------------
 const deleteOpen = ref(false)
+/** "Ask for the safety PIN" goes with the devices. */
+const asksForPin = computed(() =>
+  devices.devices.some(
+    (device) =>
+      device.integrationId === integration.value?.id &&
+      device.endpoints.some((endpoint) => endpoint.requiresPin),
+  ),
+)
 const deleteBusy = ref(false)
 const deleteError = ref('')
 
@@ -455,6 +463,10 @@ function onDeleteOpenChange(open: boolean): void {
               }}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <Alert v-if="asksForPin" data-slot="integration-pin-warning">
+            <TriangleAlert />
+            <AlertDescription>{{ t('integrations.delete.pinText') }}</AlertDescription>
+          </Alert>
           <FormAlert v-if="deleteError" :message="deleteError" />
           <AlertDialogFooter>
             <AlertDialogCancel :disabled="deleteBusy">{{ t('common.cancel') }}</AlertDialogCancel>

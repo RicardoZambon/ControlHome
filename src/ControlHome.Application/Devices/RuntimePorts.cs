@@ -75,7 +75,7 @@ public interface IDeviceInventoryAdmin
     /// icon, endpoint names/rooms/icons/hidden/favorites (endpoints matched by key, or the only one of each), placements and
     /// history (state log, events, statistics, energy) — then deletes the old device. Errors: 404 <c>devices.not_found</c>
     /// (the old device); 400 <c>validation.failed</c> with <c>errors.newDeviceId</c> = <c>devices.not_found</c> or
-    /// <c>devices.replace_same</c>.
+    /// <c>devices.replace_same</c>; 409 <c>devices.replace_loses_pin</c>.
     /// </summary>
     Task<Result> ReplaceAsync(Guid oldDeviceId, Guid newDeviceId, CancellationToken cancellationToken);
 }
