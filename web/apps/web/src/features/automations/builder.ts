@@ -23,6 +23,7 @@ import {
   type SchemaFieldDefinition,
 } from '../../components/schema/schema'
 import { isSafetyCritical } from '../../composables/useCommand'
+import { isRetiredEndpoint } from '../../stores/devices'
 
 /**
  * The form behind the automation builder: a definition (docs/architecture.md, "Automations") as flat lists with stable
@@ -248,7 +249,11 @@ export function isCritical(
   ref: Pick<SceneCommand, 'endpointId' | 'capabilityId' | 'command'>,
 ): boolean {
   const target = facts.endpoints.get(ref.endpointId)
-  return isSafetyCritical(findCommand(facts, ref), target?.device.deviceClass, target?.endpoint.requiresPin)
+  // A protected control that is gone may be any of the others now: then the whole device asks (as the server does).
+  const requiresPin =
+    target?.endpoint.requiresPin ||
+    target?.device.endpoints.some((endpoint) => endpoint.requiresPin && isRetiredEndpoint(endpoint))
+  return isSafetyCritical(findCommand(facts, ref), target?.device.deviceClass, requiresPin)
 }
 
 export function draftIsCritical(facts: HomeFacts, draft: AutomationDraft): boolean {

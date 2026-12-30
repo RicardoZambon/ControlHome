@@ -85,7 +85,7 @@ async function save(requiresPin: boolean): Promise<void> {
       <label :for="id" class="font-medium">{{ t('devices.pin.title') }}</label>
       <p :id="`${id}-help`" class="text-sm text-muted-foreground">
         <strong v-if="opensFreely" class="font-medium text-foreground">{{ t('devices.pin.cover') }}</strong>
-        {{ t('devices.pin.help') }}
+        {{ t(endpoint.requiresPin ? 'devices.pin.helpOn' : 'devices.pin.help') }}
       </p>
     </div>
     <Switch

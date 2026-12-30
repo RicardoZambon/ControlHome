@@ -73,7 +73,9 @@ public sealed class AutomationChecker(IControlHomeDb db)
                      {
                          endpoint.Id,
                          device.DeviceClass,
-                         endpoint.RequiresPin,
+                         // The same rule as for a command: a protected control that is gone may be any of the others now.
+                         RequiresPin = endpoint.RequiresPin
+                             || device.Endpoints.Any(e => e.RequiresPin && e.Capabilities.All(c => c.Retired)),
                          Capabilities = endpoint.Capabilities
                              .Where(c => !c.Retired)
                              .Select(c => new { c.CapabilityId, c.ConstraintsJson, c.GenericDefinitionJson })

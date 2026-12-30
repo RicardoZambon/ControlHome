@@ -379,6 +379,49 @@ public sealed class AutomationTests(DevicesApiFactory factory) : DevicesTestBase
     }
 
     [Fact]
+    public async Task When_a_control_that_asks_for_the_pin_is_gone_the_others_need_an_approval_too()
+    {
+        var (admin, _, viewer) = await SignInAllAsync();
+        var integration = await CreateIntegrationAsync(admin);
+        await ReportAsync("l1", "l2");
+        var relay = (await viewer.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Single(d => d.Name == "Gate relay");
+        var (light, gate) = (relay.Endpoints.Single(e => e.Key == "l1").Id, relay.Endpoints.Single(e => e.Key == "l2").Id);
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{gate}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var definition = new AutomationDefinition([new TimeTrigger("04:00")], null, [new CommandAction(light, CapabilityIds.Switch, "turnOn")]);
+        var automation = await CreateAsync(admin, "Light", definition);
+        automation.Problems.ShouldBeEmpty();
+
+        await ReportAsync("l1");
+        (await GetAsync(viewer, automation.Id)).Problems.Select(p => p.Code).ShouldContain("automations.safety_permission_required");
+        using (var noApproval = await SaveAsync(admin, "New", definition))
+        {
+            (await noApproval.BodyAsync()).ToString().ShouldContain("automations.safety_permission_required");
+        }
+
+        await ReportAsync("l1", "l2");
+        (await GetAsync(viewer, automation.Id)).Problems.ShouldBeEmpty();
+
+        Task ReportAsync(params string[] keys) => Factory.Services.GetRequiredService<IDeviceInventory>().UpsertAsync(
+            integration.Id,
+            new DiscoveredDevice(
+                "gate-1",
+                "Gate relay",
+                DeviceClasses.Switch,
+                null,
+                null,
+                null,
+                null,
+                new Dictionary<string, string>(),
+                null,
+                [.. keys.Select(k => new DiscoveredEndpoint(k, null, [CapabilityBinding.Of(CapabilityIds.Switch)]))]),
+            Ct);
+    }
+
+    [Fact]
     public async Task An_approval_does_not_follow_to_another_door()
     {
         var (admin, _, viewer) = await SignInAllAsync();

@@ -30,7 +30,7 @@ public sealed class DeviceAdminService(
     /// <summary>
     /// The new device takes over the old one (see <see cref="IDeviceInventoryAdmin.ReplaceAsync"/>); returns it. Errors:
     /// 404 <c>devices.not_found</c>; 400 <c>validation.failed</c> with <c>errors.newDeviceId</c> = <c>devices.not_found</c>
-    /// or <c>devices.replace_same</c>; 409 <c>runtime.standby</c> and 503 <c>runtime.starting</c> like integration changes
+    /// or <c>devices.replace_same</c>; 409 <c>devices.replace_loses_pin</c>, 409 <c>runtime.standby</c> and 503 <c>runtime.starting</c> like integration changes
     /// (the process that runs the devices keeps them in memory: only it may delete one and move its attributes).
     /// </summary>
     public async Task<Result<DeviceDetailDto>> ReplaceAsync(Guid id, ReplaceDeviceRequest request, CancellationToken cancellationToken)
