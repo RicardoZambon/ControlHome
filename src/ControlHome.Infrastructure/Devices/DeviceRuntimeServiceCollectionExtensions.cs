@@ -4,6 +4,7 @@ using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Application.Security;
 using ControlHome.Connectors.Abstractions;
+using ControlHome.Infrastructure.Automations;
 using ControlHome.Infrastructure.History;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -64,6 +65,7 @@ public static class DeviceRuntimeServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Scoped<IAttributeStateReader, RuntimeAttributeStateReader>());
         services.Replace(ServiceDescriptor.Singleton<IDeviceStatusReader, RuntimeDeviceStatusReader>());
         services.TryAddSingleton<RuntimeLease>();
+        services.AddAutomationRuntime();
         services.TryAddSingleton<DeviceRuntime>();
         services.AddHistoryRuntime();
         return services;

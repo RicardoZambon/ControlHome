@@ -49,13 +49,16 @@
         "integrations": "Integrações",
         "devices": "Dispositivos",
         "placements": "Nas plantas",
-        "users": "Contas novas"
+        "users": "Contas novas",
+        "scenes": "Cenas",
+        "automations": "Automações"
       },
       "secretsBack": "As credenciais das integrações também voltaram; elas estão iniciando agora.",
       "secretsMissing": "O backup não tinha credenciais: entre de novo em cada integração pela página dela.",
       "usersNote": "Nenhuma conta foi adicionada | A conta restaurada ainda não tem senha: defina uma em Usuários. | As {n} contas restauradas ainda não têm senha: defina uma para cada em Usuários.",
       "openHome": "Abrir a casa",
-      "hasCredentials": "Ele inclui credenciais"
+      "hasCredentials": "Ele inclui credenciais",
+      "automationsNote": "Nenhuma automação foi desligada | Uma automação pode destrancar ou abrir algo. Ela fica desligada até um administrador permitir de novo. | {n} automações podem destrancar ou abrir algo. Elas ficam desligadas até um administrador permitir de novo."
     },
     "daily": {
       "title": "Backups automáticos",

@@ -4,15 +4,17 @@ using ControlHome.Application.Auditing;
 using ControlHome.Application.Capabilities;
 using ControlHome.Application.Common;
 using ControlHome.Application.Integrations;
+using ControlHome.Application.Realtime;
 using ControlHome.Application.Security;
 using ControlHome.Connectors.Abstractions;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControlHome.Application.Devices;
 
 /// <summary>
-/// The only path from a user (or, later, an automation) to a device: resolves the endpoint and capability, validates the
+/// The only path from a user, a scene or an automation to a device: resolves the endpoint and capability, validates the
 /// arguments against the command definition and the endpoint's constraints (with the current state for mode-dependent
 /// ranges), checks the gate attribute, applies the <see cref="SafetyPolicy"/> (step-up grant per safety-critical command),
 /// enforces at-most-once delivery with the idempotency key, and hands the command to <see cref="CommandTracker"/>, which
@@ -38,6 +40,32 @@ public sealed class DeviceCommandService(
         Guid endpointId,
         CommandRequest request,
         CommandPrincipal principal,
+        CancellationToken cancellationToken)
+    {
+        var accepted = await AcceptAsync(endpointId, request, principal, null, null, cancellationToken);
+        return accepted.IsSuccess ? new CommandAcceptedDto(accepted.Value) : accepted.Error;
+    }
+
+    /// <summary>The same for a scene or an automation, which waits for the result. Errors as for <see cref="ExecuteAsync"/>.</summary>
+    public async Task<Result<SubmittedCommand>> SubmitAsync(
+        Guid endpointId,
+        CommandRequest request,
+        CommandPrincipal principal,
+        CommandOrigin origin,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        var completion = new TaskCompletionSource<CommandStatusDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var accepted = await AcceptAsync(endpointId, request, principal, origin, completion, cancellationToken);
+        return accepted.IsSuccess ? new SubmittedCommand(accepted.Value, completion.Task) : accepted.Error;
+    }
+
+    private async Task<Result<Guid>> AcceptAsync(
+        Guid endpointId,
+        CommandRequest request,
+        CommandPrincipal principal,
+        CommandOrigin? origin,
+        TaskCompletionSource<CommandStatusDto>? completion,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -82,7 +110,15 @@ public sealed class DeviceCommandService(
             return AppError.Validation(ErrorCodes.CommandsUnsupported, "This device control has no such command.");
         }
 
-        var decision = SafetyPolicy.Evaluate(principal, command, target.DeviceClass, target.RequiresPin);
+        var arguments = request.Arguments is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } given
+            ? given.Clone()
+            : _noArguments;
+        var decision = SafetyPolicy.Evaluate(
+            principal,
+            command,
+            target.DeviceClass,
+            target.RequiresPin,
+            new ApprovedCommand(endpointId, request.CapabilityId, command.Name, arguments, target.DeviceClass));
         if (decision == SafetyDecision.Forbidden)
         {
             return AppError.Forbidden(ErrorCodes.SafetyNotAllowed, "You are not allowed to send this command.");
@@ -93,9 +129,6 @@ public sealed class DeviceCommandService(
             .Where(a => values.ContainsKey(a.Id))
             .ToDictionary(a => a.Key, a => values[a.Id].Value, StringComparer.Ordinal);
 
-        var arguments = request.Arguments is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } given
-            ? given.Clone()
-            : _noArguments;
         ArgumentValidationResult validation;
         try
         {
@@ -148,6 +181,17 @@ public sealed class DeviceCommandService(
             return Duplicate();
         }
 
+        var confirmation = CommandConfirmation.For(
+            definition!,
+            command,
+            arguments,
+            capability.Attributes.ToDictionary(a => a.Key, a => a.Id, StringComparer.Ordinal));
+
+        // A scene or an automation must not stop at a lamp that is on already. A safety-critical command always waits for
+        // the device's own report.
+        var alreadyMet = origin is not null
+            && !safetyCritical
+            && confirmation.IsMet(values.Where(v => !v.Value.Restored).ToDictionary(v => v.Key, v => v.Value.Value));
         var cloud = connectors.Find(target.ConnectorKey)?.Descriptor.Features.Cloud == true;
         var commandId = Guid.CreateVersion7();
         tracker.Submit(new TrackedCommand(
@@ -156,20 +200,21 @@ public sealed class DeviceCommandService(
             endpointId,
             request.CapabilityId,
             command,
-            CommandConfirmation.For(
-                definition!,
-                command,
-                arguments,
-                capability.Attributes.ToDictionary(a => a.Key, a => a.Id, StringComparer.Ordinal)),
+            confirmation,
             new DeviceCommandBatch(
                 target.ExternalId,
                 [new DeviceCommand(target.EndpointKey, request.CapabilityId, command.Name, arguments)],
                 key),
             command.Timeout ?? (cloud ? CommandTracker.DefaultCloudTimeout : CommandTracker.DefaultLocalTimeout),
             CommandTracker.IsCoalescable(command, safetyCritical),
-            AuditActorSnapshot.From(actor),
-            AuditArguments: !safetyCritical));
-        return new CommandAcceptedDto(commandId);
+            origin?.Actor ?? AuditActorSnapshot.From(actor),
+            AuditArguments: !safetyCritical)
+        {
+            Origin = origin,
+            AlreadyMet = alreadyMet,
+            Completion = completion,
+        });
+        return commandId;
     }
 
     private static AppError Duplicate() =>

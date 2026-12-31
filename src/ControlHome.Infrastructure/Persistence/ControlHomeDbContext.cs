@@ -1,6 +1,7 @@
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Identity;
 using ControlHome.Domain.Auditing;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Devices;
 using ControlHome.Domain.Files;
 using ControlHome.Domain.History;
@@ -62,6 +63,12 @@ public sealed class ControlHomeDbContext(DbContextOptions<ControlHomeDbContext> 
     public DbSet<EnergySourceSelection> EnergySourceSelections => Set<EnergySourceSelection>();
 
     public DbSet<RetentionSettings> RetentionSettings => Set<RetentionSettings>();
+
+    public DbSet<Scene> Scenes => Set<Scene>();
+
+    public DbSet<AutomationRule> Automations => Set<AutomationRule>();
+
+    public DbSet<AutomationRun> AutomationRuns => Set<AutomationRun>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

@@ -1,3 +1,4 @@
+using ControlHome.Application.Automations;
 using ControlHome.Application.Runtime;
 
 namespace ControlHome.Application.Realtime;
@@ -19,6 +20,10 @@ public interface IRealtimePublisher
     Task CommandStatusAsync(CommandStatusDto status, CancellationToken cancellationToken);
 
     Task SystemStatusChangedAsync(SystemStatusDto status, CancellationToken cancellationToken);
+
+    Task AutomationsChangedAsync(CancellationToken cancellationToken);
+
+    Task AutomationNotifiedAsync(AutomationNotificationDto notification, CancellationToken cancellationToken);
 }
 
 /// <summary>Publishes nothing (hosts without a hub: tools, tests).</summary>
@@ -37,4 +42,8 @@ public sealed class NullRealtimePublisher : IRealtimePublisher
     public Task CommandStatusAsync(CommandStatusDto status, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task SystemStatusChangedAsync(SystemStatusDto status, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task AutomationsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task AutomationNotifiedAsync(AutomationNotificationDto notification, CancellationToken cancellationToken) => Task.CompletedTask;
 }

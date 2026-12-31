@@ -44,6 +44,11 @@ internal sealed class RecordingPublisher : IRealtimePublisher
 
     public Task SystemStatusChangedAsync(SystemStatusDto status, CancellationToken cancellationToken) => Add(status);
 
+    public Task AutomationsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task AutomationNotifiedAsync(ControlHome.Application.Automations.AutomationNotificationDto notification, CancellationToken cancellationToken) =>
+        Add(notification);
+
     /// <summary>Waits (real time) until <paramref name="condition"/> holds.</summary>
     public static async Task WaitUntilAsync(Func<bool> condition, string because, int timeoutMs = 10_000)
     {

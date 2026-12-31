@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using ControlHome.Application.Devices;
 using ControlHome.Application.Runtime;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,7 @@ public sealed class DeviceRegistry
 {
     private readonly ConcurrentDictionary<AttributeAddress, AttributeInfo> _byAddress = new();
     private readonly ConcurrentDictionary<int, AttributeInfo> _byId = new();
+    private readonly ConcurrentDictionary<AttributeRef, AttributeInfo> _byRef = new();
     private readonly ConcurrentDictionary<(Guid IntegrationId, string ExternalId), DeviceEntry> _devices = new();
     private readonly ConcurrentDictionary<Guid, DeviceEntry> _devicesById = new();
     private readonly ConcurrentDictionary<(Guid IntegrationId, string Device, string Endpoint, string Capability), CapabilityEntry> _capabilities = new();
@@ -102,8 +104,7 @@ public sealed class DeviceRegistry
 
         foreach (var stale in _byId.Values.Where(a => a.DeviceId == device.Id).ToList())
         {
-            _byId.TryRemove(stale.AttributeId, out _);
-            _byAddress.TryRemove(stale.Address, out _);
+            Remove(stale);
         }
 
         foreach (var stale in _capabilities.Where(c => c.Value.DeviceId == device.Id).ToList())
@@ -137,7 +138,17 @@ public sealed class DeviceRegistry
         ArgumentNullException.ThrowIfNull(attribute);
         _byId[attribute.AttributeId] = attribute;
         _byAddress[attribute.Address] = attribute;
+        _byRef[RefOf(attribute)] = attribute;
     }
+
+    /// <summary>How scenes and automations name the attribute.</summary>
+    public static AttributeRef RefOf(AttributeInfo attribute)
+    {
+        ArgumentNullException.ThrowIfNull(attribute);
+        return new AttributeRef(attribute.EndpointId, attribute.Address.Capability, attribute.Address.Attribute);
+    }
+
+    public AttributeInfo? Find(AttributeRef attribute) => _byRef.GetValueOrDefault(attribute);
 
     public bool TryResolve(AttributeAddress address, out AttributeInfo attribute) =>
         _byAddress.TryGetValue(address, out attribute!);
@@ -161,8 +172,7 @@ public sealed class DeviceRegistry
         var removed = new List<int>();
         foreach (var attribute in _byId.Values.Where(a => a.DeviceId == deviceId).ToList())
         {
-            _byId.TryRemove(attribute.AttributeId, out _);
-            _byAddress.TryRemove(attribute.Address, out _);
+            Remove(attribute);
             removed.Add(attribute.AttributeId);
         }
 
@@ -185,8 +195,7 @@ public sealed class DeviceRegistry
         var removed = new List<int>();
         foreach (var attribute in _byId.Values.Where(a => a.Address.IntegrationId == integrationId).ToList())
         {
-            _byId.TryRemove(attribute.AttributeId, out _);
-            _byAddress.TryRemove(attribute.Address, out _);
+            Remove(attribute);
             removed.Add(attribute.AttributeId);
         }
 
@@ -208,9 +217,17 @@ public sealed class DeviceRegistry
     {
         _byAddress.Clear();
         _byId.Clear();
+        _byRef.Clear();
         _devices.Clear();
         _devicesById.Clear();
         _capabilities.Clear();
+    }
+
+    private void Remove(AttributeInfo attribute)
+    {
+        _byId.TryRemove(attribute.AttributeId, out _);
+        _byAddress.TryRemove(attribute.Address, out _);
+        _byRef.TryRemove(RefOf(attribute), out _);
     }
 
     /// <summary>The capability's definition: the catalogue's, or the connector-supplied one for <c>generic</c>.</summary>

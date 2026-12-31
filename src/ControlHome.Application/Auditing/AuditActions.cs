@@ -60,6 +60,24 @@ public static class AuditActions
     /// <summary>A device command finished (outcome confirmed, failed, timed_out or superseded).</summary>
     public const string CommandExecuted = "commands.executed";
 
+    public const string SceneCreated = "scenes.created";
+    public const string SceneUpdated = "scenes.updated";
+    public const string SceneDeleted = "scenes.deleted";
+
+    /// <summary>Somebody activated a scene by hand.</summary>
+    public const string SceneActivated = "scenes.activated";
+
+    public const string AutomationCreated = "automations.created";
+    public const string AutomationUpdated = "automations.updated";
+    public const string AutomationDeleted = "automations.deleted";
+    public const string AutomationEnabled = "automations.enabled";
+
+    /// <summary>Somebody switched an automation off, or loop protection did (system actor, with the reason).</summary>
+    public const string AutomationDisabled = "automations.disabled";
+
+    /// <summary>Somebody ran an automation by hand.</summary>
+    public const string AutomationStarted = "automations.started";
+
     public const string SafetyPinSet = "safety.pin.set";
 
     /// <summary>An Admin cleared a user's safety PIN (the user sets a new one with their password).</summary>

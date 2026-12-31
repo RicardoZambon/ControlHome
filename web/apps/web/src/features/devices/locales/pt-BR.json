@@ -42,7 +42,7 @@
   },
   "pin": {
     "title": "Pedir o PIN de segurança",
-    "help": "Ative se este controle abre um portão ou uma porta. Assim, todo comando pede o PIN, exceto fechar, parar e trancar.",
+    "help": "Ative se este controle abre um portão ou uma porta. Assim, todo comando pede o PIN, exceto fechar, parar e trancar. Automações e cenas que usam este controle deixam de acioná-lo até um administrador aprová-las de novo.",
     "helpOn": "Todo comando pede o PIN, exceto fechar, parar e trancar. O app também ativa isto em um controle novo quando o dispositivo dele, ou o mesmo aparelho em outra integração, já tem a opção. Desative se este controle não abre nada.",
     "lostTitle": "Um controle que pede o PIN sumiu",
     "lostText": "A integração não informa mais esse controle. Enquanto a opção dele estiver ligada, todos os controles deste dispositivo pedem o PIN. Antes de desligar, confira se a opção está ligada no controle que abre o portão ou a porta agora.",

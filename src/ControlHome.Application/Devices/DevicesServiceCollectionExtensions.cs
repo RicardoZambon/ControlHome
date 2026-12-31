@@ -1,3 +1,4 @@
+using ControlHome.Application.Automations;
 using ControlHome.Application.Integrations;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
@@ -33,6 +34,8 @@ public static class DevicesServiceCollectionExtensions
         services.TryAddSingleton<ICameraStreamProvider>(NoDeviceRuntime.Instance);
         services.TryAddSingleton<ICameraRestreamer>(NoCameraRestreamer.Instance);
         services.AddScoped<CameraStreamService>();
+
+        services.TryAddSingleton<IAutomationRuntime>(NoAutomationRuntime.Instance);
 
         services.AddScoped<DeviceQueryService>();
         services.AddScoped<DeviceAdminService>();

@@ -25,6 +25,10 @@ public sealed class DatabaseReset(ControlHomeDbContext db)
             await db.Roles.ExecuteDeleteAsync(ct);
             await db.AuditLog.ExecuteDeleteAsync(ct);
 
+            await db.AutomationRuns.ExecuteDeleteAsync(ct);
+            await db.Automations.ExecuteDeleteAsync(ct);
+            await db.Scenes.ExecuteDeleteAsync(ct);
+
             // History (no foreign keys to the device model).
             await db.Database.ExecuteSqlRawAsync("DELETE FROM [ch].[StateLog]; DELETE FROM [ch].[DeviceEvent];", ct);
             await db.ShortTermStatistics.ExecuteDeleteAsync(ct);

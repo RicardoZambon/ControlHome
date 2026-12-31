@@ -4444,6 +4444,1110 @@
           }
         }
       }
+    },
+    "/api/scenes": {
+      "get": {
+        "tags": [
+          "Scenes"
+        ],
+        "summary": "All scenes, by name.",
+        "operationId": "listScenes",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SceneDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Scenes"
+        ],
+        "summary": "Creates a scene.",
+        "description": "400 validation.failed with codes by path, e.g. errors['commands[0]'] = automations.reference_missing. A safety-critical command needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes.",
+        "operationId": "createScene",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSceneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenes/{id}": {
+      "get": {
+        "tags": [
+          "Scenes"
+        ],
+        "summary": "A scene.",
+        "operationId": "getScene",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Scenes"
+        ],
+        "summary": "Replaces a scene.",
+        "description": "400 validation.failed with codes by path, e.g. errors['commands[0]'] = automations.reference_missing. A safety-critical command needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes. 409 automations.concurrency when version is not the current one.",
+        "operationId": "updateScene",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSceneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Scenes"
+        ],
+        "summary": "Deletes a scene.",
+        "description": "409 scenes.in_use while an automation uses it.",
+        "operationId": "deleteScene",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenes/{id}/activate": {
+      "post": {
+        "tags": [
+          "Scenes"
+        ],
+        "summary": "Sends the scene's commands and waits for the devices.",
+        "description": "200 also when some commands failed: see results. A scene with a safety-critical command needs the caller's step-up, one for the whole scene: 403 safety.step_up_required, 423 safety.locked.",
+        "operationId": "activateScene",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneActivationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automations": {
+      "get": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "All automations, by name.",
+        "operationId": "listAutomations",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "Creates an automation.",
+        "description": "400 validation.failed with codes by path, e.g. errors['definition.actions[0]'] = automations.reference_missing. A safety-critical command (also inside a scene) needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes.",
+        "operationId": "createAutomation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAutomationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automations/{id}": {
+      "get": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "An automation.",
+        "operationId": "getAutomation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "Replaces an automation; an active run is stopped.",
+        "description": "400 validation.failed with codes by path, e.g. errors['definition.actions[0]'] = automations.reference_missing. A safety-critical command (also inside a scene) needs allowSafetyCritical and the Admin's step-up on every save: 403 safety.step_up_required, 423 safety.locked. 409 runtime.standby and 503 runtime.starting like integration changes. 409 automations.concurrency when version is not the current one.",
+        "operationId": "updateAutomation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAutomationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "Deletes an automation with its runs; an active run is stopped.",
+        "operationId": "deleteAutomation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automations/{id}/enabled": {
+      "put": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "Switches an automation on or off.",
+        "operationId": "setAutomationEnabled",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAutomationEnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automations/{id}/run": {
+      "post": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "Runs an automation now, without its conditions, also when it is off.",
+        "description": "202 with the run's id. One with a safety-critical command needs the caller's step-up: 403 safety.step_up_required, 423 safety.locked. 409 automations.already_running.",
+        "operationId": "runAutomation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationRunAcceptedDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automations/{id}/runs": {
+      "get": {
+        "tags": [
+          "Automations"
+        ],
+        "summary": "The latest runs with their traces, newest first.",
+        "operationId": "listAutomationRuns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AutomationRunDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4689,6 +5793,789 @@
         },
         "description": "One audit log entry, newest first in listings."
       },
+      "AutomationAction": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AutomationActionCommandAction"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationActionSceneAction"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationActionDelayAction"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationActionNotifyAction"
+          }
+        ],
+        "description": "A step of an automation (JSON discriminator `type`).",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "command": "#/components/schemas/AutomationActionCommandAction",
+            "scene": "#/components/schemas/AutomationActionSceneAction",
+            "delay": "#/components/schemas/AutomationActionDelayAction",
+            "notify": "#/components/schemas/AutomationActionNotifyAction"
+          }
+        }
+      },
+      "AutomationActionCommandAction": {
+        "required": [
+          "endpointId",
+          "capabilityId",
+          "command"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "command"
+            ],
+            "type": "string"
+          },
+          "endpointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "arguments": { },
+          "continueOnError": {
+            "type": "boolean",
+            "description": "Go on with the next step when this one fails (otherwise the run ends as failed)."
+          }
+        },
+        "description": "Sends a command to an endpoint."
+      },
+      "AutomationActionDelayAction": {
+        "required": [
+          "seconds"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "delay"
+            ],
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "continueOnError": {
+            "type": "boolean",
+            "description": "Go on with the next step when this one fails (otherwise the run ends as failed)."
+          }
+        },
+        "description": "Waits."
+      },
+      "AutomationActionNotifyAction": {
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "notify"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "continueOnError": {
+            "type": "boolean",
+            "description": "Go on with the next step when this one fails (otherwise the run ends as failed)."
+          }
+        },
+        "description": "Shows a message on every open ControlHome page and keeps it in the run's trace."
+      },
+      "AutomationActionSceneAction": {
+        "required": [
+          "sceneId"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "scene"
+            ],
+            "type": "string"
+          },
+          "sceneId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "continueOnError": {
+            "type": "boolean",
+            "description": "Go on with the next step when this one fails (otherwise the run ends as failed)."
+          }
+        },
+        "description": "Activates a scene."
+      },
+      "AutomationCondition": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AutomationConditionAllCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationConditionAnyCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationConditionNotCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationConditionStateCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationConditionThresholdCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationConditionTimeCondition"
+          }
+        ],
+        "description": "A condition tree (JSON discriminator `type`).",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "all": "#/components/schemas/AutomationConditionAllCondition",
+            "any": "#/components/schemas/AutomationConditionAnyCondition",
+            "not": "#/components/schemas/AutomationConditionNotCondition",
+            "state": "#/components/schemas/AutomationConditionStateCondition",
+            "threshold": "#/components/schemas/AutomationConditionThresholdCondition",
+            "time": "#/components/schemas/AutomationConditionTimeCondition"
+          }
+        }
+      },
+      "AutomationConditionAllCondition": {
+        "required": [
+          "conditions"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "all"
+            ],
+            "type": "string"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationCondition"
+            }
+          }
+        },
+        "description": "Every condition is met."
+      },
+      "AutomationConditionAnyCondition": {
+        "required": [
+          "conditions"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "any"
+            ],
+            "type": "string"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationCondition"
+            }
+          }
+        },
+        "description": "At least one condition is met."
+      },
+      "AutomationConditionNotCondition": {
+        "required": [
+          "condition"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "not"
+            ],
+            "type": "string"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/AutomationCondition"
+          }
+        },
+        "description": "The condition is not met (an unknown value stays unknown, so it does not count)."
+      },
+      "AutomationConditionStateCondition": {
+        "required": [
+          "endpointId",
+          "capabilityId",
+          "attribute",
+          "is"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "state"
+            ],
+            "type": "string"
+          },
+          "endpointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "attribute": {
+            "type": "string"
+          },
+          "is": {
+            "$ref": "#/components/schemas/StateValue"
+          }
+        },
+        "description": "An attribute has a value."
+      },
+      "AutomationConditionThresholdCondition": {
+        "required": [
+          "endpointId",
+          "capabilityId",
+          "attribute"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "threshold"
+            ],
+            "type": "string"
+          },
+          "endpointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "attribute": {
+            "type": "string"
+          },
+          "above": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "below": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "A number is above, below, or between both."
+      },
+      "AutomationConditionTimeCondition": {
+        "properties": {
+          "type": {
+            "enum": [
+              "time"
+            ],
+            "type": "string"
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weekdays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            }
+          }
+        },
+        "description": "The time of day in the home's time zone: from After (included) to Before (not\nincluded). A window that ends earlier than it starts goes past midnight and belongs to the day it started."
+      },
+      "AutomationDefinition": {
+        "required": [
+          "triggers",
+          "condition",
+          "actions"
+        ],
+        "type": "object",
+        "properties": {
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationTrigger"
+            },
+            "description": "At least one; any of them starts a run."
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Checked when a trigger fires; `null` always runs.",
+                "$ref": "#/components/schemas/AutomationCondition"
+              }
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationAction"
+            },
+            "description": "At least one, run one after the other."
+          },
+          "mode": {
+            "description": "What happens when a trigger fires while a run is active.",
+            "$ref": "#/components/schemas/RunMode"
+          }
+        },
+        "description": "What an automation does: any of its triggers starts it, its condition may stop it, then its actions run in order."
+      },
+      "AutomationDto": {
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "disabledReason",
+          "definition",
+          "allowSafetyCritical",
+          "safetyCritical",
+          "problems",
+          "nextRunAtUtc",
+          "lastRun",
+          "version",
+          "updatedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "disabledReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the app switched it off (an error code), or `null`."
+          },
+          "definition": {
+            "$ref": "#/components/schemas/AutomationDefinition"
+          },
+          "allowSafetyCritical": {
+            "type": "boolean",
+            "description": "An Admin allowed its safety-critical commands, with their PIN."
+          },
+          "safetyCritical": {
+            "type": "boolean",
+            "description": "It holds a safety-critical command (its scenes included), so running it by hand needs a PIN."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationProblemDto"
+            },
+            "description": "What does not work right now, e.g. a device that was removed."
+          },
+          "nextRunAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When its next time or sun trigger is due; `null` when off or without such a trigger.",
+            "format": "date-time"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AutomationRunSummaryDto"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "description": "Send it back when saving: 409 `automations.concurrency` when somebody saved in between.",
+            "format": "int32"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "An automation."
+      },
+      "AutomationNotificationDto": {
+        "required": [
+          "automationId",
+          "automationName",
+          "message",
+          "code",
+          "sentAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "automationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "automationName": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the automation says; `null` for a message of the app itself (Code)."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An error code, e.g. when loop protection switched the automation off."
+          },
+          "sentAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A message from an automation, shown on every open page (hub `AutomationNotified`)."
+      },
+      "AutomationProblemDto": {
+        "required": [
+          "path",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where, like a field error: `definition.actions[1]`."
+          },
+          "code": {
+            "type": "string",
+            "description": "An error code."
+          }
+        },
+        "description": "Something in a scene or automation that does not work."
+      },
+      "AutomationRunAcceptedDto": {
+        "required": [
+          "runId"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The run started; follow it with `GET /api/automations/{id}/runs`."
+      },
+      "AutomationRunDto": {
+        "required": [
+          "id",
+          "status",
+          "code",
+          "startedAtUtc",
+          "finishedAtUtc",
+          "trace"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`running`, `completed`, `partial`, `failed`, `conditions_not_met`, `interrupted` or\n        `refused`."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "trace": {
+            "$ref": "#/components/schemas/RunTrace"
+          }
+        },
+        "description": "A run with what happened in it."
+      },
+      "AutomationRunSummaryDto": {
+        "required": [
+          "id",
+          "status",
+          "code",
+          "startedAtUtc",
+          "finishedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "An AutomationRunStatuses value."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AutomationTrigger": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AutomationTriggerTimeTrigger"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationTriggerSunTrigger"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationTriggerStateTrigger"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationTriggerThresholdTrigger"
+          }
+        ],
+        "description": "What starts an automation (JSON discriminator `type`).",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "time": "#/components/schemas/AutomationTriggerTimeTrigger",
+            "sun": "#/components/schemas/AutomationTriggerSunTrigger",
+            "state": "#/components/schemas/AutomationTriggerStateTrigger",
+            "threshold": "#/components/schemas/AutomationTriggerThresholdTrigger"
+          }
+        }
+      },
+      "AutomationTriggerStateTrigger": {
+        "required": [
+          "endpointId",
+          "capabilityId",
+          "attribute"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "state"
+            ],
+            "type": "string"
+          },
+          "endpointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "attribute": {
+            "type": "string"
+          },
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Only when it had this value before; `null` means any.",
+                "$ref": "#/components/schemas/StateValue"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Only when it gets this value (for a button, the event name); `null` means any change.",
+                "$ref": "#/components/schemas/StateValue"
+              }
+            ]
+          },
+          "forSeconds": {
+            "type": "integer",
+            "description": "The value must stay for this long first.",
+            "format": "int32",
+            "default": 0
+          }
+        },
+        "description": "An attribute changes to a value. Values that become known (after a start) never count as a change."
+      },
+      "AutomationTriggerSunTrigger": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "sun"
+            ],
+            "type": "string"
+          },
+          "event": {
+            "$ref": "#/components/schemas/SunEvent"
+          },
+          "offsetMinutes": {
+            "type": "integer",
+            "description": "Minutes after the event (negative: before).",
+            "format": "int32",
+            "default": 0
+          },
+          "weekdays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            }
+          }
+        },
+        "description": "Sunrise or sunset at the home's location."
+      },
+      "AutomationTriggerThresholdTrigger": {
+        "required": [
+          "endpointId",
+          "capabilityId",
+          "attribute"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "threshold"
+            ],
+            "type": "string"
+          },
+          "endpointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "attribute": {
+            "type": "string"
+          },
+          "above": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "below": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "forSeconds": {
+            "type": "integer",
+            "description": "The number must stay in the range for this long first.",
+            "format": "int32",
+            "default": 0
+          }
+        },
+        "description": "A number crosses into a range (above, below, or between both)."
+      },
+      "AutomationTriggerTimeTrigger": {
+        "required": [
+          "at"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "time"
+            ],
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "description": "`HH:mm`."
+          },
+          "weekdays": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "Only on these days; empty or `null` means every day."
+          }
+        },
+        "description": "A time of day in the home's time zone."
+      },
       "AvailabilityChangedDto": {
         "required": [
           "deviceId",
@@ -4752,6 +6639,22 @@
           "secretsRestored": {
             "type": "boolean",
             "description": "The integrations' secrets were in the backup and the passphrase opened them."
+          },
+          "scenes": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "automations": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "automationsSwitchedOff": {
+            "type": "integer",
+            "description": "Automations that may send safety-critical commands are restored without that permission and switched off: an Admin allows\nit again, with their PIN.",
+            "format": "int32",
+            "default": 0
           }
         },
         "description": "What `POST /api/backup/import` restored."
@@ -5001,6 +6904,65 @@
           }
         },
         "description": "Completes the first-run setup: creates the first Admin and the home, then signs the admin in."
+      },
+      "ConditionTrace": {
+        "required": [
+          "type",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "result": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "`true` met, `false` not met, `null` unknown (counts as not met)."
+          },
+          "endpointId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attribute": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "actual": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The value it was checked against, for state and threshold conditions.",
+                "$ref": "#/components/schemas/StateValue"
+              }
+            ]
+          },
+          "children": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ConditionTrace"
+            }
+          }
+        },
+        "description": "The outcome of a condition."
       },
       "ConnectorDto": {
         "required": [
@@ -7043,6 +9005,50 @@
         },
         "description": "A room in the list of all rooms (for pickers)."
       },
+      "RunMode": {
+        "enum": [
+          "single",
+          "restart"
+        ],
+        "description": "What happens when a trigger fires while a run of the same automation is active.",
+        "default": "single"
+      },
+      "RunTrace": {
+        "required": [
+          "trigger",
+          "condition",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "trigger": {
+            "$ref": "#/components/schemas/TriggerTrace"
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConditionTrace"
+              }
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepTrace"
+            }
+          },
+          "depth": {
+            "type": "integer",
+            "description": "0: started by a person, the clock or a device; n: caused by n runs in a row.",
+            "format": "int32",
+            "default": 0
+          }
+        },
+        "description": "What happened in a run. It names devices itself, so it stays readable after the automation is edited."
+      },
       "SafetyPinStatusDto": {
         "required": [
           "isSet",
@@ -7065,6 +9071,39 @@
         },
         "description": "The signed-in user's safety PIN state (`GET /api/auth/me/pin`)."
       },
+      "SaveAutomationRequest": {
+        "required": [
+          "name",
+          "enabled",
+          "definition",
+          "allowSafetyCritical",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/AutomationDefinition"
+          },
+          "allowSafetyCritical": {
+            "type": "boolean",
+            "description": "Needs the Admin's step-up (PIN) when the automation holds a safety-critical command."
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version the change is based on (not used when creating).",
+            "format": "int32"
+          }
+        }
+      },
       "SaveFloorLayoutRequest": {
         "required": [
           "rooms",
@@ -7084,6 +9123,158 @@
           }
         },
         "description": "Replaces the floor's rooms atomically (Admin): listed rooms with an `id` are updated, rooms without one are\ncreated, rooms not listed are deleted; the list order becomes the display order."
+      },
+      "SaveSceneRequest": {
+        "required": [
+          "name",
+          "commands",
+          "allowSafetyCritical",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneCommand"
+            }
+          },
+          "allowSafetyCritical": {
+            "type": "boolean",
+            "description": "Needs the Admin's step-up (PIN) when the scene holds a safety-critical command."
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version the change is based on (not used when creating).",
+            "format": "int32"
+          }
+        }
+      },
+      "SceneActivationDto": {
+        "required": [
+          "results"
+        ],
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneCommandResultDto"
+            }
+          }
+        },
+        "description": "What became of a scene's commands, in the scene's order."
+      },
+      "SceneCommand": {
+        "required": [
+          "endpointId",
+          "capabilityId",
+          "command"
+        ],
+        "type": "object",
+        "properties": {
+          "endpointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "arguments": { }
+        },
+        "description": "One command of a scene."
+      },
+      "SceneCommandResultDto": {
+        "required": [
+          "index",
+          "endpointId",
+          "succeeded",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "description": "The command's position in the scene.",
+            "format": "int32"
+          },
+          "endpointId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed (an error code)."
+          }
+        }
+      },
+      "SceneDto": {
+        "required": [
+          "id",
+          "name",
+          "commands",
+          "allowSafetyCritical",
+          "safetyCritical",
+          "problems",
+          "version",
+          "updatedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneCommand"
+            }
+          },
+          "allowSafetyCritical": {
+            "type": "boolean",
+            "description": "An Admin allowed its safety-critical commands, with their PIN."
+          },
+          "safetyCritical": {
+            "type": "boolean",
+            "description": "It holds a safety-critical command, so whoever activates it needs their PIN."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationProblemDto"
+            },
+            "description": "What does not work right now, e.g. a device that was removed."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Send it back when saving: 409 `automations.concurrency` when somebody saved in between.",
+            "format": "int32"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A scene: commands sent together."
       },
       "ScheduledBackupDto": {
         "required": [
@@ -7148,6 +9339,17 @@
           }
         },
         "description": "The automatic backups (`GET /api/backup/scheduled`, Admin): the schedule, how it went, the files kept."
+      },
+      "SetAutomationEnabledRequest": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
       },
       "SetEndpointPinRequest": {
         "required": [
@@ -7318,6 +9520,87 @@
         ],
         "description": "Which member of a StateValue holds the value (stored as `tinyint`)."
       },
+      "StepTrace": {
+        "required": [
+          "index",
+          "type",
+          "status",
+          "startedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string",
+            "description": "The action's type."
+          },
+          "status": {
+            "type": "string",
+            "description": "A StepStatuses value."
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed (an error code)."
+          },
+          "endpointId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "command": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sceneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "seconds": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The outcome of one step."
+      },
       "StepUpRequest": {
         "required": [
           "pin"
@@ -7368,6 +9651,12 @@
         "type": "string",
         "format": "binary"
       },
+      "SunEvent": {
+        "enum": [
+          "sunrise",
+          "sunset"
+        ]
+      },
       "SystemStatusDto": {
         "required": [
           "runtimeMode",
@@ -7390,6 +9679,63 @@
           }
         },
         "description": "The runtime's health (`GET /api/system/status`, hub `SystemStatusChanged`)."
+      },
+      "TriggerTrace": {
+        "required": [
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "A trigger type, or `manual`."
+          },
+          "index": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The trigger's position in the definition (`null` for manual).",
+            "format": "int32"
+          },
+          "endpointId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "capabilityId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attribute": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StateValue"
+              }
+            ]
+          },
+          "by": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user name, for a manual run."
+          }
+        },
+        "description": "What started the run."
       },
       "UpdateDeviceRequest": {
         "required": [
@@ -7872,6 +10218,18 @@
           }
         },
         "description": "Free text."
+      },
+      "Weekday": {
+        "enum": [
+          "sunday",
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday"
+        ],
+        "description": "A day of the week (the numbers match DayOfWeek)."
       }
     }
   },
@@ -7926,6 +10284,12 @@
     },
     {
       "name": "Cameras"
+    },
+    {
+      "name": "Scenes"
+    },
+    {
+      "name": "Automations"
     }
   ]
 }

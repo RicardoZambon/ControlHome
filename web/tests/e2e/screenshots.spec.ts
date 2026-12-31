@@ -322,6 +322,90 @@ function homeRoutes(home: SimulatedHome, floor: { id: number }, integrationId: s
   ]
 }
 
+/**
+ * An automation that ran and a scene, made through the API, and their pages. The
+ * home has no location, so the builder is also seen with what it says about that.
+ */
+async function automationRoutes(
+  request: APIRequestContext,
+  home: SimulatedHome,
+  locale: Locale,
+): Promise<Route[]> {
+  const post = async (path: string, data: unknown, status = 201): Promise<{ id: string }> => {
+    const response = await request.post(path, { headers: mutationHeaders(), data })
+    expect(response.status(), `POST ${path}: ${await response.text()}`).toBe(status)
+    return (await response.json()) as { id: string }
+  }
+  const lightCommand = (command: string) => ({
+    endpointId: home.light.endpoints[0]!.id,
+    capabilityId: 'switch',
+    command,
+    arguments: null,
+  })
+  const door = { endpointId: home.contact.endpoints[0]!.id, capabilityId: 'contact', attribute: 'open' }
+  const scene = await post('/api/scenes', {
+    name: tr(locale, 'automations.templates.sunset-lights.name'),
+    commands: [
+      lightCommand('turnOn'),
+      { ...lightCommand('turnOff'), endpointId: home.plug.endpoints[0]!.id },
+    ],
+    allowSafetyCritical: false,
+    version: null,
+  })
+  const automation = await post('/api/automations', {
+    name: tr(locale, 'automations.templates.door-left-open.name'),
+    enabled: true,
+    allowSafetyCritical: false,
+    version: null,
+    definition: {
+      triggers: [
+        { type: 'state', ...door, to: { kind: 'bool', b: true }, forSeconds: 600 },
+        { type: 'time', at: '22:30', weekdays: ['monday', 'friday'] },
+      ],
+      condition: {
+        type: 'any',
+        conditions: [
+          { type: 'time', after: '18:00', before: '06:00' },
+          { type: 'not', condition: { type: 'state', ...door, is: { kind: 'bool', b: false } } },
+        ],
+      },
+      actions: [
+        { type: 'command', ...lightCommand('turnOn') },
+        { type: 'notify', message: tr(locale, 'automations.templates.door-left-open.message') },
+      ],
+      mode: 'single',
+    },
+  })
+  await post(`/api/automations/${automation.id}/run`, {}, 202)
+  return [
+    {
+      path: '/automations',
+      name: 'automations',
+      ready: (page) => page.locator('[data-slot="automation"] [data-slot="run-status"]'),
+    },
+    {
+      path: '/automations?tab=scenes',
+      name: 'scenes',
+      ready: (page) => page.locator('[data-slot="scene"]'),
+    },
+    {
+      path: '/automations/new?template=sunset-lights',
+      name: 'automation-new',
+      ready: (page) => page.locator('[data-slot="actions"] [data-slot="entry"]'),
+    },
+    {
+      path: `/automations/${automation.id}`,
+      name: 'automation',
+      ready: (page) => page.locator('[data-slot="run"]'),
+    },
+    {
+      path: `/scenes/${scene.id}`,
+      name: 'scene',
+      ready: (page) => page.locator('[data-slot="entry"]').first(),
+    },
+  ]
+}
+
 /** The devices grid, a device page per kind of control, and the integrations list. */
 function deviceRoutes(home: SimulatedHome): Route[] {
   const heading = (name: string) => (page: Page) => page.getByRole('heading', { level: 1, name })
@@ -1109,6 +1193,7 @@ for (const width of WIDTHS) {
             ...floorRoutes(floor),
             ...deviceRoutes(home),
             ...homeRoutes(home, floor, integrations[0]!.id),
+            ...(await automationRoutes(page.request, home, locale)),
           ])
             await capture(route)
 

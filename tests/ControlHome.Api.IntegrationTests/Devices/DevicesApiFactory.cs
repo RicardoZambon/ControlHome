@@ -170,6 +170,11 @@ public sealed class RecordingRealtimePublisher(HomeHubPublisher inner) : IRealti
     public Task SystemStatusChangedAsync(SystemStatusDto status, CancellationToken cancellationToken) =>
         RecordAsync(HomeHubMessages.SystemStatusChanged, status, () => inner.SystemStatusChangedAsync(status, cancellationToken));
 
+    public Task AutomationsChangedAsync(CancellationToken cancellationToken) => inner.AutomationsChangedAsync(cancellationToken);
+
+    public Task AutomationNotifiedAsync(ControlHome.Application.Automations.AutomationNotificationDto notification, CancellationToken cancellationToken) =>
+        RecordAsync(HomeHubMessages.AutomationNotified, notification, () => inner.AutomationNotifiedAsync(notification, cancellationToken));
+
     private Task RecordAsync(string name, object? payload, Func<Task> forward)
     {
         _messages.Enqueue(new Message(Stopwatch.GetTimestamp(), name, payload));

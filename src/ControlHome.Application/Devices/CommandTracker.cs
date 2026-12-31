@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Common;
@@ -28,7 +29,17 @@ public sealed record TrackedCommand(
     TimeSpan Timeout,
     bool Coalescable,
     AuditActorSnapshot Actor,
-    bool AuditArguments);
+    bool AuditArguments)
+{
+    /// <summary>The scene or automation behind it, for the audit entry; <c>null</c> for a person's own command.</summary>
+    public CommandOrigin? Origin { get; init; }
+
+    /// <summary>The device was in the target state before: the connector's acceptance is enough, no report is awaited.</summary>
+    public bool AlreadyMet { get; init; }
+
+    /// <summary>Gets the final status, for a sender that waits for it.</summary>
+    public TaskCompletionSource<CommandStatusDto>? Completion { get; init; }
+}
 
 /// <summary>
 /// Runs accepted commands in the background and reports their progress (hub <c>CommandStatus</c>, audit
@@ -271,6 +282,10 @@ public sealed partial class CommandTracker : IStateChangeSubscriber, IDisposable
             foreach (var window in _windows.Values)
             {
                 window.Timer?.Dispose();
+                if (window.Held is { } dropped)
+                {
+                    dropped.Completion?.TrySetResult(new CommandStatusDto(dropped.CommandId, CommandStatuses.Superseded, null));
+                }
             }
 
             _windows.Clear();
@@ -355,7 +370,7 @@ public sealed partial class CommandTracker : IStateChangeSubscriber, IDisposable
 
     private async Task RunAsync(TrackedCommand command)
     {
-        var waiter = command.Definition.Confirmation == ConfirmationMode.AwaitState ? AddWaiter(command) : null;
+        var waiter = command.Definition.Confirmation == ConfirmationMode.AwaitState && !command.AlreadyMet ? AddWaiter(command) : null;
         using var timeout = new CancellationTokenSource(command.Timeout, _time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, _stopping.Token);
         string status;
@@ -461,7 +476,9 @@ public sealed partial class CommandTracker : IStateChangeSubscriber, IDisposable
 
     private void Finish(TrackedCommand command, string status, string? code, string? detail)
     {
-        Publish(new CommandStatusDto(command.CommandId, status, code));
+        var final = new CommandStatusDto(command.CommandId, status, code);
+        Publish(final);
+        command.Completion?.TrySetResult(final);
         _ = WithoutFlow(() => Task.Run(() => AuditAsync(command, status, code, detail)));
     }
 
@@ -506,7 +523,10 @@ public sealed partial class CommandTracker : IStateChangeSubscriber, IDisposable
                         status,
                         code,
                         detail,
-                        command.AuditArguments && arguments.ValueKind == JsonValueKind.Object ? arguments : null))
+                        command.AuditArguments && arguments.ValueKind == JsonValueKind.Object ? arguments : null,
+                        command.Origin?.AutomationId,
+                        command.Origin?.RunId,
+                        command.Origin?.SceneId))
                 {
                     Actor = command.Actor,
                 },
@@ -552,5 +572,8 @@ public sealed partial class CommandTracker : IStateChangeSubscriber, IDisposable
         string Outcome,
         string? Code,
         string? Detail,
-        JsonElement? Arguments);
+        JsonElement? Arguments,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AutomationId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RunId,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? SceneId);
 }

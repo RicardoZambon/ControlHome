@@ -49,7 +49,7 @@ Stack choices that follow from research (Oct 2026):
 | No MediatR, AutoMapper or FluentAssertions | Their recent versions are commercial. Plain services + DI, hand mapping, Shouldly. |
 | TypeScript 6 (`~6.0.x`), not 7 | vue-tsc can't handle TS 7 yet. |
 | Node 24 LTS | Vitest 5 and the API-client generators need Node ≥ 22. |
-| Own scheduler on Cronos + SunCalcNet | Instead of Quartz 4. |
+| Own scheduler and sun times, no packages | Instead of Quartz 4. Time of day plus weekdays covers the home cases, so there is no cron and no Cronos. |
 | Multi-arch app image, database kept external | SQL Server images are x64-only; Umbrel hosts can be arm64. |
 
 The full rationale is in [ADR 0001](adr/0001-stack-and-architecture.md).
@@ -65,8 +65,8 @@ ControlHome.slnx · global.json {sdk 10.0.302, rollForward latestFeature} · Dir
 .config/dotnet-tools.json (dotnet-ef 10.0.x) · .editorconfig · CLAUDE.md · docs/STATUS.md
 src/ControlHome.Domain                   no deps: entities, CapabilityDefinition/ValueSchema, automation definition records
 src/ControlHome.Connectors.Abstractions  → Domain: descriptor/flow/runtime/context contracts, helpers (1.2); camera stills/streams (2.2)
-src/ControlHome.Automation               → Domain only: engine + ports (IStateReader, ICommandDispatcher, ISceneRunner,       (later)
-                                           INotifier, IAutomationStore, TimeProvider); no EF
+src/ControlHome.Automation               → Domain only: engine + ports (IStateReader, IAutomationActions, IAutomationStore,
+                                           TimeProvider); no EF
 src/ControlHome.Application              → Domain, Automation, Connectors.Abstractions: use-case services incl.
                                            DeviceCommandService; DTOs defined ONCE here; IControlHomeDb port (DbSets +
                                            SaveChanges); NO per-aggregate repository/UoW layers
@@ -274,7 +274,8 @@ endpoints and orphaned devices are left out of the rooms.
   - "Replace device" (`POST /api/devices/{id}/replace`, `ReplaceDeviceRequest(newDeviceId)`) moves name, room, icon,
     endpoint settings and favorites (endpoints matched by key, or the only one of each), placements and history
     (`StateLog`, `DeviceEvent`, statistics and energy re-keyed in one transaction; where the new device already has a
-    bucket its own row wins) to the new device and deletes the old one; automations follow in Phase 3. Like integration
+    bucket its own row wins) to the new device and deletes the old one. Scenes and automations follow to the new device,
+    but lose their safety permission. Like integration
     changes it is refused on a standby (409 `runtime.standby`) and while the runtime starts (503 `runtime.starting`).
   - Likely duplicates across integrations (the same MAC address or serial number, `DeviceIdentity`) are flagged on every
     read: `DeviceSummaryDto` / `DeviceDetailDto.PossibleDuplicateIds`.
@@ -417,7 +418,7 @@ How it is built (1.2, `Infrastructure/Devices`):
   through the inventory), drops values the schema rejects, out-of-order reports (older than the cached observation) and
   duplicates (`StateCache.Apply`), then updates the cache, pushes `StateDelta`s (`RealtimeBatcher`: one hub message per
   ≤ 50 ms window, latest per attribute), queues the write-behind and hands the batch to every `IStateChangeSubscriber`
-  (the command tracker today, automations later).
+  (the command tracker and the automation engine).
 - **The loop never waits on the database for long:** the inventory answers an unknown address from the registry
   whenever it can (unbound endpoint or capability, a key its definition lacks); only a definition key without a row goes
   to the database, never waiting behind an upsert. Each lookup is bounded (2 s); an unknown address is asked again after
@@ -511,12 +512,12 @@ and deleting an integration never waits on years of history. Times are UTC `date
   min(retention, 5-minute watermark, energy watermark) — keeping each existing attribute's last row before the cutoff,
   which is the value carried into later buckets; `StatShortTerm` below min(retention, hourly watermark); `DeviceEvent`
   and `AuditLog` by retention only; nothing before the first rollup. Hourly statistics and energy whose attribute or
-  endpoint is gone are removed (ids found by skip-scan seeks). Later tables (AutomationRun, Notification) plug in as
+  endpoint is gone are removed (ids found by skip-scan seeks). Later tables (Notification) plug in as
   `IRetentionPurgeTarget`s. Batches of 5 000 never escalate to a table lock — a test checks SQL Server's lock-promotion
   counter (one 12 000-row `DELETE` does escalate, and would block the write-behind's inserts while it runs).
 - **Retention defaults** (`GET/PUT /api/settings/retention`, Admin; single row `RetentionSettings`): StateLog and
-  5-minute stats 10 days, DeviceEvent 30 days, AuditLog 1 year (365), hourly stats and energy forever; AutomationRun
-  30 days or the last 200 and Notification 90 days when they land.
+  5-minute stats 10 days, DeviceEvent 30 days, AuditLog 1 year (365), hourly stats and energy forever; Notification
+  90 days when it lands. Automation runs are pruned by count (section 7).
 - **Reading history** (Viewer): `GET /api/attributes/{id}/history?from&to&resolution=auto|raw|5m|1h` →
   `HistorySeriesDto(AttributeId, Resolution, Unit, Points[T, V, Min, Max, S])`, oldest first, at most 5 000 points (the
   most recent). `auto`: raw up to 6 h, 5-minute statistics up to 7 days, hourly beyond — the finest that fits and whose
@@ -525,12 +526,11 @@ and deleting an integration never waits on years of history. Times are UTC `date
   24 h of the runtime clock; at most 366 days. `GET /api/energy/hourly?from&to&endpointId?` → `EnergyHourlyDto[]`, at
   most 20 000 rows (more: 400 `energy.too_many_rows`, never a silently cut list; a year of one endpoint always fits).
 - **Automation and scene definitions**
-  - `Automation.Definition` is a single `json` column holding polymorphic System.Text.Json (`[JsonPolymorphic]`,
-    discriminator `type`) with a `schemaVersion`. Golden-file tests cover the upgrade functions.
-  - `AutomationReference(AutomationId, DeviceId, AttributeId)` is rebuilt on every save to power "where used".
-  - One FluentValidation validator is shared by the API and the engine.
-  - Scenes and dashboards use the same pattern. EF `.ToJson()` is used only for flat shapes (tariff, calibration,
-    polygon).
+  - A definition is one `json` column with polymorphic System.Text.Json (discriminator `type`).
+  - `AutomationChecker` checks definitions against the devices, scenes and home that exist now. Saving refuses what it
+    finds. Reading shows it, because a device may be removed later.
+  - Backups hold scenes and automations since format version 2 (version 1 still imports). Import removes the safety
+    permission and leaves the automations that had it switched off.
 - **Schema**
   - **SQL Server 2025 is required.** `UseCompatibilityLevel(170)` is set unconditionally, so the native `json` type is
     always used.
@@ -551,29 +551,35 @@ and deleting an integration never waits on years of history. Times are UTC `date
 
 ## 7. Automation engine
 
-*Home Assistant semantics, built in-house. Lands: MVP in 3.1, full engine in 3.2.*
+*Home Assistant semantics, built in-house. Lands: MVP in 3.1, full engine in 3.2.* Decisions and exact behaviour:
+[phase 3 plan](plans/phase-3-automation.md).
 
 - **MVP (3.1)**
-  - Triggers: time, cron, sun (rise/set ± offset), device state (from/to and numeric thresholds, with a `for`
-    duration), manual.
-  - Conditions: an AND/OR/NOT tree over state, time window and weekday.
-  - Actions: device command, scene, delay, notify.
-  - Run modes: `single` and `restart`. Traces are persisted.
+  - Triggers: time of day, sun (rise or set ± offset), device state (from / to), numeric threshold. State and threshold
+    can ask for a duration. Any automation can be run by hand.
+  - Conditions: an AND/OR/NOT tree over state, threshold, time window and weekday.
+  - Actions: device command, scene, delay, notify. "Notify" shows a message on the open pages and stores nothing.
+  - Run modes: `single` and `restart`. Each run leaves a trace.
 - **Full engine (3.2)** adds: wait-for with timeout, if/choose, the `queued` and `parallel` run modes, local
   webhook / startup / presence / home-mode / connector-event triggers, and set home mode / enable or run an automation.
+- **How it runs**
+  - `AutomationEngine` has one message loop that owns all state. Runs are tasks. `AutomationRuntime` starts it only on
+    the process that holds the runtime lease.
+  - It reaches devices only through `DeviceCommandService`, so roles, safety rules and the audit log always apply.
+  - `AutomationStore` writes runs in the background. A slow or missing database never holds up an automation. It keeps
+    the last 50 runs and the last 20 "conditions not met" results of each automation.
+  - The engine uses the runtime clock, so `POST /api/_test/clock` moves it in tests.
 - **Semantics**
-  - Evaluation runs in a single-reader loop; runs are tasks governed by the run mode.
-  - Transitions to or from `unknown` / `unavailable` / `restored` never match a trigger unless it explicitly asks for
-    them.
-  - On restart: in-flight runs are marked "interrupted", `for` timers re-arm from the persisted `LastChangedUtc`, and
-    missed time triggers are **not** replayed.
-  - Trigger ids and `{{trigger.*}}` placeholders are available (a tiny syntax, not Jinja).
-  - Every command carries a Context (origin, automationId, runId, depth).
-  - **Loop protection:** runs deeper than 5 are refused, and an automation that runs more than 30 times a minute is
-    auto-disabled with a notification.
-  - Each action has `continue_on_error`.
-  - Broken references disable the automation and show the reason.
-  - An injectable `TimeProvider` lets tests time-travel.
+  - Unknown and restored values never match a trigger. A condition on an unknown value is not met.
+    With a safety-critical command, a value that is restored, or of a device that is not online, counts as unknown.
+  - After a restart, active runs are marked "interrupted", state waits continue from the last change, and missed
+    triggers are **not** replayed.
+  - A command to a device that is already in the wanted state counts as done when the vendor accepts it, because many
+    devices then report nothing. Safety-critical commands always wait for the report.
+  - **Loop protection:** runs deeper than 5 are refused. An automation that starts more than 30 times a minute is
+    switched off, with a message and an audit entry.
+  - Each action can let the run continue after a failure.
+  - A broken reference does not switch the automation off. Its page shows what is missing, and only that step fails.
 
 ---
 
@@ -596,8 +602,12 @@ and deleting an integration never waits on years of history. Times are UTC `date
   - From the UI they need a **step-up per-user PIN**, valid for 60 s. Five failures in 15 min lock that user out of
     these commands.
   - Viewer and Kiosk can never send them.
-  - Automations and scenes can send them only if an Admin sets `allowSafetyCritical` (audited), and **never when the
-    trigger is unauthenticated**.
+  - Automations and scenes can send them only if an Admin sets `allowSafetyCritical` (audited, and every save asks
+    for the Admin's PIN), and **never when the trigger is unauthenticated**. The app stores exactly what was
+    approved (`ApprovedCommand`: endpoint, command, arguments, device class; for an automation also the commands of its
+    scenes) and compares it with every such command when it is sent. A scene's approval never counts for the automation
+    that uses it. When the PIN option is turned on for a control later, everything that commands it needs a
+    new approval first.
   - Fail-safe directions (lock, close, stop) are never restricted.
   - Delivery is **at-most-once**: no retry or hedging, an idempotency key, and the UI control is disabled while the
     command is pending.
@@ -756,9 +766,9 @@ Setup, logins, lockouts, password/PIN/role changes, secret updates (field names 
   AES-256-GCM (random nonce, the integration id as associated data); the manifest carries a check value so a wrong
   passphrase is refused before anything is written. The passphrase travels only in a POST body, never in a URL.
 - **Backups** (1.3): `GET /api/backup/export` (no secrets) and `POST /api/backup/export` (`ExportBackupRequest(passphrase)`)
-  return a zip — `manifest.json` (`schemaVersion` 1, counts, encryption parameters), `home.json`, `floors.json` (rooms),
+  return a zip — `manifest.json` (`schemaVersion` 2, counts, encryption parameters), `home.json`, `floors.json` (rooms),
   `files.json` + `files/<id>.<ext>`, `integrations.json`, `devices.json`, `endpoints.json` (capabilities and attribute
-  keys), `placements.json`, `users.json` (no password hashes, no PINs); history is not included. `POST /api/backup/import`
+  keys), `placements.json`, `scenes.json`, `automations.json`, `users.json` (no password hashes, no PINs); history is not included. `POST /api/backup/import`
   (multipart `file` + optional `passphrase`, at most 200 MB) restores into an empty home only (no floors, integrations or
   devices: 409 `backup.not_empty`), in one transaction under the `ControlHome.HomeContent` app lock (shared with the demo
   home, so the two never both fill the home): ids of integrations, devices, endpoints and files are kept, floors and rooms

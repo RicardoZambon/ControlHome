@@ -23,6 +23,7 @@ public static class OpenApiSetup
         typeof(IntegrationStatusChangedDto),
         typeof(CommandStatusDto),
         typeof(SystemStatusDto),
+        typeof(Application.Automations.AutomationNotificationDto),
     ];
 
     public static IServiceCollection AddControlHomeOpenApi(this IServiceCollection services)
@@ -75,6 +76,15 @@ public static class OpenApiSetup
                 }
             });
 
+            // The generator writes an empty schema where a recursive type (conditions inside conditions) uses a member type for
+            // the second time. The first use is complete: repeat it.
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                CopyProperty(document, "AutomationConditionAllCondition", "AutomationConditionAnyCondition", "conditions");
+                CopyProperty(document, "AutomationTriggerSunTrigger", "AutomationConditionTimeCondition", "weekdays");
+                return Task.CompletedTask;
+            });
+
             options.AddSchemaTransformer((schema, context, _) =>
             {
                 if (context.JsonTypeInfo.Type == typeof(StateValue))
@@ -113,6 +123,16 @@ public static class OpenApiSetup
         });
 
         return services;
+    }
+
+    private static void CopyProperty(OpenApiDocument document, string from, string to, string property)
+    {
+        if (document.Components?.Schemas is { } schemas
+            && schemas.TryGetValue(from, out var source) && source.Properties?.TryGetValue(property, out var schema) == true
+            && schemas.TryGetValue(to, out var target) && target.Properties is { } properties)
+        {
+            properties[property] = schema;
+        }
     }
 
     /// <summary>Development only: <c>/openapi/v1.json</c> and the Scalar UI at <c>/scalar</c>.</summary>

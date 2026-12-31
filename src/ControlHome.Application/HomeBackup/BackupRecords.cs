@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace ControlHome.Application.HomeBackup;
 
-// The JSON documents of a backup archive (schema version 1). Ids of integrations, devices, endpoints and files are kept
+// The JSON documents of a backup archive (schema version 2; version 1 had no scenes and automations). Ids of integrations, devices, endpoints and files are kept
 // on import; floors and rooms get new ids (references are remapped).
 
 /// <summary>The entry names of a backup archive.</summary>
@@ -18,10 +18,12 @@ internal static class BackupEntries
     public const string Endpoints = "endpoints.json";
     public const string Placements = "placements.json";
     public const string Users = "users.json";
+    public const string Scenes = "scenes.json";
+    public const string Automations = "automations.json";
     public const string FilesFolder = "files/";
 
     /// <summary>The JSON documents (file records must name other entries).</summary>
-    public static readonly IReadOnlyList<string> Documents = [Manifest, Home, Floors, Files, Integrations, Devices, Endpoints, Placements, Users];
+    public static readonly IReadOnlyList<string> Documents = [Manifest, Home, Floors, Files, Integrations, Devices, Endpoints, Placements, Users, Scenes, Automations];
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -121,5 +123,11 @@ internal sealed record CapabilityRecord(
     IReadOnlyList<string> Attributes);
 
 internal sealed record PlacementRecord(int FloorId, Guid? EndpointId, Guid? DeviceId, double XCm, double YCm);
+
+/// <param name="AllowSafetyCritical">Only tells the import that a permission was lost: a file cannot grant one.</param>
+internal sealed record SceneRecord(Guid Id, string Name, JsonElement Commands, bool AllowSafetyCritical, DateTimeOffset CreatedAtUtc);
+
+/// <param name="AllowSafetyCritical">See <see cref="SceneRecord"/>.</param>
+internal sealed record AutomationRecord(Guid Id, string Name, bool Enabled, JsonElement Definition, bool AllowSafetyCritical, DateTimeOffset CreatedAtUtc);
 
 internal sealed record UserRecord(string UserName, string DisplayName, string Role, string Locale, string Theme, bool IsDisabled);

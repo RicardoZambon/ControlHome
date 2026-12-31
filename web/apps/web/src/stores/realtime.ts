@@ -1,6 +1,7 @@
 import {
   getState,
   type AttributeStateDto,
+  type AutomationNotificationDto,
   type AvailabilityChangedDto,
   type CommandStatusDto,
   type IntegrationStatusChangedDto,
@@ -151,6 +152,9 @@ export const useRealtimeStore = defineStore('realtime', () => {
   const systemStatus = ref<SystemStatusDto | null>(null)
   /** Bumped on every `DevicesChanged` (device lists reload when it changes). */
   const devicesVersion = ref(0)
+  /** Bumped on every `AutomationsChanged`: a scene, an automation or a run changed. */
+  const automationsVersion = ref(0)
+  const notificationListeners = new Set<(notification: AutomationNotificationDto) => void>()
   /** Bumped after every completed resync. */
   const resyncCount = ref(0)
 
@@ -218,6 +222,12 @@ export const useRealtimeStore = defineStore('realtime', () => {
     current.on('SystemStatusChanged', (change: SystemStatusDto) => {
       if (live()) systemStatus.value = change
     })
+    current.on('AutomationsChanged', () => {
+      if (live()) automationsVersion.value += 1
+    })
+    current.on('AutomationNotified', (notification: AutomationNotificationDto) => {
+      if (live()) for (const listener of notificationListeners) listener(notification)
+    })
     current.onreconnecting(() => {
       if (live()) setStatus('reconnecting')
     })
@@ -281,6 +291,12 @@ export const useRealtimeStore = defineStore('realtime', () => {
         // Already closed.
       }
     }
+  }
+
+  /** Calls `listener` for every message of an automation; returns how to stop. */
+  function onAutomationNotified(listener: (notification: AutomationNotificationDto) => void): () => void {
+    notificationListeners.add(listener)
+    return () => notificationListeners.delete(listener)
   }
 
   // --- State -------------------------------------------------------------------------------------------------------------
@@ -520,6 +536,8 @@ export const useRealtimeStore = defineStore('realtime', () => {
     systemStatus,
     devicesVersion,
     resyncCount,
+    automationsVersion,
+    onAutomationNotified,
     pending,
     start,
     stop,

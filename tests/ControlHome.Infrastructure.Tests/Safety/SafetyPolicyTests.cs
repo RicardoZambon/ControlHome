@@ -1,4 +1,5 @@
 using ControlHome.Application.Security;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
 using ControlHome.Domain.Security;
@@ -53,14 +54,19 @@ public sealed class SafetyPolicyTests
 
     [Theory]
     [MemberData(nameof(Commands))]
-    public void System_principals_need_allow_safety_critical_for_gated_commands(string capability, string command, string? deviceClass, bool gated)
+    public void System_principals_need_an_approval_of_exactly_this_gated_command(string capability, string command, string? deviceClass, bool gated)
     {
         var definition = CapabilityCatalog.Find(capability)!.FindCommand(command)!;
 
         SafetyPolicy.Evaluate(CommandPrincipal.System("automation:1"), definition, deviceClass, requiresPin: false)
             .ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
-        SafetyPolicy.Evaluate(CommandPrincipal.System("automation:1", allowSafetyCritical: true), definition, deviceClass, requiresPin: false)
-            .ShouldBe(SafetyDecision.Allowed);
+
+        var asked = new ApprovedCommand(Guid.CreateVersion7(), capability, command, null, deviceClass);
+        var approved = CommandPrincipal.System("automation:1", [asked]);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass, requiresPin: false, asked).ShouldBe(SafetyDecision.Allowed);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass, requiresPin: false, asked with { EndpointId = Guid.CreateVersion7() })
+            .ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass, requiresPin: false).ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
     }
 
     [Theory]
@@ -81,6 +87,13 @@ public sealed class SafetyPolicyTests
             .ShouldBe(gated ? SafetyDecision.StepUpRequired : SafetyDecision.Allowed);
         SafetyPolicy.Evaluate(_viewer, definition, deviceClass, requiresPin: true).ShouldBe(SafetyDecision.Forbidden);
         SafetyPolicy.Evaluate(CommandPrincipal.System("automation:1"), definition, deviceClass, requiresPin: true)
+            .ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
+
+        // An automation needs the approval of exactly this command, like for any critical one.
+        var asked = new ApprovedCommand(Guid.CreateVersion7(), capability, command, null, deviceClass);
+        var approved = CommandPrincipal.System("automation:1", [asked]);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass, requiresPin: true, asked).ShouldBe(SafetyDecision.Allowed);
+        SafetyPolicy.Evaluate(approved, definition, deviceClass, requiresPin: true, asked with { EndpointId = Guid.CreateVersion7() })
             .ShouldBe(gated ? SafetyDecision.Forbidden : SafetyDecision.Allowed);
     }
 }

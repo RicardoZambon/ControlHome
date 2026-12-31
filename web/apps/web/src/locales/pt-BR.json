@@ -716,7 +716,8 @@
       "refused": "O dispositivo recusou a ação.",
       "timed_out": "O dispositivo não confirmou a tempo. Verifique o estado dele.",
       "failed": "A ação não deu certo. Tente novamente.",
-      "not_confirmed": "O dispositivo informou que a ação não aconteceu (por exemplo, uma fechadura travada). Confira no local."
+      "not_confirmed": "O dispositivo informou que a ação não aconteceu (por exemplo, uma fechadura travada). Confira no local.",
+      "superseded": "Substituída por uma ação mais nova para o mesmo dispositivo."
     },
     "safety": {
       "step_up_required": "Confirme com o seu PIN de segurança.",
@@ -765,6 +766,25 @@
     },
     "demo": {
       "not_empty": "A casa de demonstração só pode ser carregada numa casa vazia."
+    },
+    "automations": {
+      "not_found": "Esta automação não existe mais.",
+      "concurrency": "Alguém alterou isto nesse meio-tempo. Recarregue a página e tente de novo.",
+      "already_running": "Esta automação já está em execução.",
+      "required": "Falta algo aqui.",
+      "invalid_value": "Este valor não serve aqui. Escreva números sem separador de milhar.",
+      "invalid_time": "Informe um horário, como 07:30.",
+      "too_many": "É mais do que uma automação comporta.",
+      "reference_missing": "O dispositivo, ajuste ou cena usado aqui não existe mais.",
+      "location_required": "O nascer e o pôr do sol precisam da localização da casa.",
+      "safety_permission_required": "Ela usa uma ação crítica de segurança que um administrador precisa permitir antes.",
+      "loop_detected": "Foi interrompida porque automações ficaram iniciando umas às outras.",
+      "too_many_runs": "Foi executada mais de 30 vezes em um minuto.",
+      "step_failed": "Esta etapa falhou de forma inesperada."
+    },
+    "scenes": {
+      "not_found": "Esta cena não existe mais.",
+      "in_use": "Uma automação usa esta cena. Remova-a de lá primeiro."
     }
   },
   "integrationStatus": {

@@ -19,7 +19,11 @@ Resume point for whoever (human or agent) continues the work. Updated after ever
 - 2026-10-21 — Milestone 1.5 merged (PR #19): Umbrel community store template (`deploy/umbrel/`), Dockerfile NuGet layer fix, VersionPrefix 0.2.0.
 - 2026-11-07 — Phase 2 merged (PR #29): LG ThinQ, Intelbras/Dahua HTTP + go2rtc cameras, SmartThings; camera UI; Experimental label on vendor connectors. Tagged **v0.2.0**.
 
-## In progress (2026-11-07)
+## In progress (2026-12-27)
+- Milestone 3.1 (automation engine MVP) is built and in review as a draft PR: scenes, automations, loop protection, run
+  traces, templates and the form builder. Plan, decisions and known limits: `docs/plans/phase-3-automation.md`.
+  After the merge: tick 3.1 in the roadmap and decide on tag **v0.3**. Next: 3.2 (home modes, presence, notification
+  center).
 - Phase 2 is done and tagged **v0.2.0**. Next: owner review and testing of v0.2.0, then Phase 3 (automation).
 - Owner feedback (2026-11-14): signing in again with an app goes straight to the SmartThings sign-in (no token);
   the wizard says the creator token's 24-hour limit does not apply to the connection, and the personal access token
@@ -44,7 +48,6 @@ Resume point for whoever (human or agent) continues the work. Updated after ever
   a hook that says when the backoff timer is armed.
 - Roadmap page (live, db-backed): https://claude.ai/artifact/FHB8V8d3pNEXTkor8GqRPW — update task statuses with ArtifactData when milestones move.
 - 1.3 follow-ups (not blocking): concurrent PUT of placements can return 500; backup option to include history; redacting logger for flow inputs; database size estimate on Data retention; kebab menu for Remove on mobile; small-room labels truncated on phone floor plans.
-- Next phases: Phase 3 automation (draft in session scratchpad phase-3-automation.md — copy into docs/plans when starting).
 - Usage guard: session cron every 10 min, pause at ≥ 90% of the 5-hour limit or ≥ 92% of the weekly limit (TaskStop running tasks, record in STATUS, one-shot resume after the reset).
 - Host notes: default node is now v22 — prepend C:/Users/samur/AppData/Local/nvm/v24.21.0 to PATH for web commands.
 

@@ -47,7 +47,7 @@ public sealed class DatabaseInitializerTests(SqlServerFixture sql)
                     "ch.Floors", "ch.Rooms", "ch.StoredFiles", "ch.Placements",
                     "ch.Integrations", "ch.Devices", "ch.Endpoints", "ch.EndpointCapabilities", "ch.DeviceAttributes", "ch.AttributeState",
                     "ch.StateLog", "ch.DeviceEvent", "ch.StatShortTerm", "ch.StatHourly", "ch.RollupProgress", "ch.EnergyHourly",
-                    "ch.EnergySourceSelection", "ch.RetentionSettings",
+                    "ch.EnergySourceSelection", "ch.RetentionSettings", "ch.Scene", "ch.Automation", "ch.AutomationRun",
                 ],
                 ignoreOrder: true);
             (await ColumnTypeAsync(name, "ch.Homes", "Tariff", ct)).ShouldBe("json");

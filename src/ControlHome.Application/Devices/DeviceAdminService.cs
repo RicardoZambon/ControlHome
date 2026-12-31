@@ -1,6 +1,7 @@
 using System.Globalization;
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
+using ControlHome.Application.Automations;
 using ControlHome.Application.Common;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
@@ -20,7 +21,8 @@ public sealed class DeviceAdminService(
     IRuntimeStatus runtimeStatus,
     SafetyGrantStore grants,
     IRealtimePublisher publisher,
-    IAuditLog auditLog)
+    IAuditLog auditLog,
+    IAutomationRuntime automations)
 {
     public const string DeviceTarget = "device";
     public const string EndpointTarget = "endpoint";
@@ -44,6 +46,10 @@ public sealed class DeviceAdminService(
         {
             return replaced.Error;
         }
+
+        // Automations and scenes now name the new device.
+        await automations.ReloadAsync();
+        await publisher.AutomationsChangedAsync(CancellationToken.None);
 
         await auditLog.WriteAsync(
             new AuditEvent(AuditActions.DeviceReplaced, DeviceTarget, IdOf(id), new { NewDeviceId = request.NewDeviceId }),

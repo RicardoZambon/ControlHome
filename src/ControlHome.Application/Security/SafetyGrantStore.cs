@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ControlHome.Application.Common;
 
 namespace ControlHome.Application.Security;
 
@@ -77,6 +78,26 @@ public sealed class SafetyGrantStore(TimeProvider timeProvider)
 
             return expires > timeProvider.GetUtcNow();
         }
+    }
+
+    /// <summary>
+    /// Uses the person's grant for a scene or an automation. <c>null</c>: used; otherwise 423 <c>safety.locked</c> or 403
+    /// <c>safety.step_up_required</c>.
+    /// </summary>
+    public AppError? Use(CommandPrincipal principal)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+        if (principal.UserId is not { } userId)
+        {
+            return AppError.Forbidden(ErrorCodes.SafetyNotAllowed, "Only a person can confirm with a safety PIN.");
+        }
+
+        if (LockedFor(userId) is { } locked)
+        {
+            return StepUpService.Locked(locked);
+        }
+
+        return TryConsume(userId) ? null : AppError.Forbidden(ErrorCodes.SafetyStepUpRequired, "Confirm with your safety PIN first.");
     }
 
     /// <summary>How long the user stays locked out, or <c>null</c> when not locked.</summary>

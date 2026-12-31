@@ -42,7 +42,7 @@
   },
   "pin": {
     "title": "Ask for the safety PIN",
-    "help": "Turn this on if this control opens a gate or a door. Then every command except close, stop and lock asks for the PIN.",
+    "help": "Turn this on if this control opens a gate or a door. Then every command except close, stop and lock asks for the PIN. Automations and scenes that use this control stop working with it until an administrator approves them again.",
     "helpOn": "Every command except close, stop and lock asks for the PIN. The app also turns this on for a new control when its device, or the same device in another integration, already has it. Turn it off if this control opens nothing.",
     "lostTitle": "A control that asks for the PIN is gone",
     "lostText": "The integration no longer reports it. Until you turn its option off, every control of this device asks for the PIN. First make sure that the option is on for the control that opens the gate or door now.",

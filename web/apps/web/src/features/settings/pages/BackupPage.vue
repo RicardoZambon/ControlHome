@@ -170,6 +170,8 @@ const restored = computed(() => {
     { key: 'integrations', count: value.integrations },
     { key: 'devices', count: value.devices },
     { key: 'placements', count: value.placements },
+    { key: 'scenes', count: value.scenes ?? 0 },
+    { key: 'automations', count: value.automations ?? 0 },
     { key: 'users', count: value.usersCreated },
   ]
 })
@@ -366,6 +368,9 @@ onMounted(async () => {
           </p>
           <p v-if="result.usersCreated > 0" class="text-sm text-muted-foreground">
             {{ t('settings.backup.import.usersNote', result.usersCreated) }}
+          </p>
+          <p v-if="result.automationsSwitchedOff" class="text-sm text-muted-foreground">
+            {{ t('settings.backup.import.automationsNote', result.automationsSwitchedOff) }}
           </p>
           <Button as-child variant="outline" size="sm" class="justify-self-start">
             <RouterLink :to="{ name: 'dashboard' }">{{ t('settings.backup.import.openHome') }}</RouterLink>

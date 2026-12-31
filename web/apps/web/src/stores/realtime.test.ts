@@ -100,6 +100,23 @@ describe('realtime store: connection and state', () => {
     expect(hub.starts).toBe(1)
   })
 
+  it('tells about changed automations and passes their messages on until the listener stops', async () => {
+    const realtime = useRealtimeStore()
+    await realtime.start()
+    await flushPromises()
+    hub.send('AutomationsChanged')
+    expect(realtime.automationsVersion).toBe(1)
+
+    const listener = vi.fn()
+    const stop = realtime.onAutomationNotified(listener)
+    const notification = { automationId: 'a1', automationName: 'Washer', message: 'Done', code: null }
+    hub.send('AutomationNotified', notification)
+    expect(listener).toHaveBeenCalledExactlyOnceWith(notification)
+    stop()
+    hub.send('AutomationNotified', notification)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('applies StateChanged batches, filling in the members the server left out, and ignores older values', async () => {
     const realtime = useRealtimeStore()
     await realtime.start()

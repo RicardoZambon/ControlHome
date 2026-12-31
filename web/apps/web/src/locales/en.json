@@ -716,7 +716,8 @@
       "refused": "The device refused the action.",
       "timed_out": "The device didn't confirm in time. Check its state.",
       "failed": "The action didn't work. Try again.",
-      "not_confirmed": "The device reported that the action didn't happen (for example, a jammed lock). Check it on site."
+      "not_confirmed": "The device reported that the action didn't happen (for example, a jammed lock). Check it on site.",
+      "superseded": "Replaced by a newer action for the same device."
     },
     "safety": {
       "step_up_required": "Confirm with your safety PIN.",
@@ -765,6 +766,25 @@
     },
     "demo": {
       "not_empty": "The demo home can only be loaded into an empty home."
+    },
+    "automations": {
+      "not_found": "This automation doesn't exist any more.",
+      "concurrency": "Someone else changed this in the meantime. Reload the page and try again.",
+      "already_running": "This automation is running already.",
+      "required": "Something is missing here.",
+      "invalid_value": "This value doesn't fit here. Write numbers without a thousands separator.",
+      "invalid_time": "Enter a time, like 07:30.",
+      "too_many": "That's more than an automation can hold.",
+      "reference_missing": "The device, setting or scene used here no longer exists.",
+      "location_required": "Sunrise and sunset need your home's location.",
+      "safety_permission_required": "It uses a safety-critical action that an admin has to allow first.",
+      "loop_detected": "It was stopped because automations kept starting each other.",
+      "too_many_runs": "It ran more than 30 times in a minute.",
+      "step_failed": "This step failed unexpectedly."
+    },
+    "scenes": {
+      "not_found": "This scene doesn't exist any more.",
+      "in_use": "An automation uses this scene. Remove it there first."
     }
   },
   "integrationStatus": {

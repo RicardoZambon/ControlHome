@@ -15,6 +15,7 @@ namespace ControlHome.Architecture.Tests;
 public sealed class ReferenceRulesTests
 {
     private const string Domain = "ControlHome.Domain";
+    private const string Automation = "ControlHome.Automation";
     private const string Application = "ControlHome.Application";
     private const string Infrastructure = "ControlHome.Infrastructure";
     private const string Api = "ControlHome.Api";
@@ -60,6 +61,20 @@ public sealed class ReferenceRulesTests
             "Microsoft.EntityFrameworkCore",
             "Microsoft.AspNetCore",
             "Microsoft.Extensions");
+    }
+
+    [Fact]
+    public void Automation_depends_on_Domain_only()
+    {
+        AssertNoTypeDependencies(
+            Automation,
+            Application,
+            Infrastructure,
+            Api,
+            "ControlHome.Connectors",
+            "Microsoft.EntityFrameworkCore",
+            "Microsoft.AspNetCore");
+        ProjectReferenceNames(LoadProject(Automation)).ShouldBe([Domain]);
     }
 
     [Fact]

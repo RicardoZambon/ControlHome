@@ -1,6 +1,7 @@
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Runtime;
 using ControlHome.Domain.Devices;
+using ControlHome.Infrastructure.Automations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -10,7 +11,7 @@ namespace ControlHome.Infrastructure.Devices;
 /// <summary>
 /// Brings the device runtime up and down as a whole (the host does it when the lease is won or lost; the test reset in
 /// between): devices start <see cref="Availability.Unknown"/>, the registry and the state cache are loaded from the database,
-/// then the state processor, the write-behind and every enabled integration start.
+/// then the state processor, the write-behind, the automations and every enabled integration start.
 /// </summary>
 public sealed partial class DeviceRuntime(
     IServiceScopeFactory scopes,
@@ -21,6 +22,7 @@ public sealed partial class DeviceRuntime(
     StateWriteBehind writeBehind,
     RealtimeBatcher realtime,
     IntegrationSupervisor supervisor,
+    AutomationRuntime automations,
     ILogger<DeviceRuntime> logger)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -57,6 +59,9 @@ public sealed partial class DeviceRuntime(
             state.Mode = RuntimeMode.Active;
             IsActive = true;
             LogActivated(registry.DeviceCount, cache.Count);
+
+            // Before the first device reports, so no change is missed.
+            await automations.StartAsync(cancellationToken).ConfigureAwait(false);
             await supervisor.StartAllAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -73,6 +78,7 @@ public sealed partial class DeviceRuntime(
         {
             if (IsActive)
             {
+                await automations.StopAsync().ConfigureAwait(false);
                 await supervisor.StopAllAsync().ConfigureAwait(false);
                 await processor.StopAsync().ConfigureAwait(false);
                 await writeBehind.StopAsync(cancellationToken).ConfigureAwait(false);
@@ -99,6 +105,7 @@ public sealed partial class DeviceRuntime(
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
+            await automations.ClearAsync().ConfigureAwait(false);
             await supervisor.StopAllAsync(keepAccepting: true).ConfigureAwait(false);
             processor.Clear();
             await processor.WhenIdleAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);

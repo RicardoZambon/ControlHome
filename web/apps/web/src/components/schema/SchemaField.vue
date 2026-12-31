@@ -99,7 +99,7 @@ watch(
   () => props.modelValue,
   (value) => {
     if (typeof value === 'number' && Number.isFinite(value)) {
-      if (parseDecimal(numberText.value) !== value) numberText.value = editableNumber(value)
+      if (parseDecimal(numberText.value, locale.value) !== value) numberText.value = editableNumber(value)
     } else if (value === null || value === undefined) {
       numberText.value = ''
     }
@@ -109,13 +109,13 @@ watch(
 
 function onNumberInput(text: string | number): void {
   numberText.value = String(text)
-  const parsed = parseDecimal(String(text))
+  const parsed = parseDecimal(String(text), locale.value)
   // An unparsable text is passed on as is, so validation reports it.
   emit('update:modelValue', parsed === null ? undefined : Number.isNaN(parsed) ? String(text) : parsed)
 }
 
 function onNumberChange(): void {
-  const parsed = parseDecimal(numberText.value)
+  const parsed = parseDecimal(numberText.value, locale.value)
   emit('commit', parsed === null ? undefined : Number.isNaN(parsed) ? numberText.value : parsed)
 }
 

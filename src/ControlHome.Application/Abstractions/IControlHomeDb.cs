@@ -1,4 +1,5 @@
 using ControlHome.Domain.Auditing;
+using ControlHome.Domain.Automations;
 using ControlHome.Domain.Devices;
 using ControlHome.Domain.Files;
 using ControlHome.Domain.History;
@@ -53,6 +54,12 @@ public interface IControlHomeDb
     DbSet<EnergySourceSelection> EnergySourceSelections { get; }
 
     DbSet<RetentionSettings> RetentionSettings { get; }
+
+    DbSet<Scene> Scenes { get; }
+
+    DbSet<AutomationRule> Automations { get; }
+
+    DbSet<AutomationRun> AutomationRuns { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

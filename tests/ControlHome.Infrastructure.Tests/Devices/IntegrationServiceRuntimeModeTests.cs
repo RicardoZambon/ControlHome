@@ -85,7 +85,8 @@ public sealed class IntegrationServiceRuntimeModeTests
             status,
             new SafetyGrantStore(TimeProvider.System),
             Substitute.For<IRealtimePublisher>(),
-            Substitute.For<IAuditLog>());
+            Substitute.For<IAuditLog>(),
+            ControlHome.Application.Automations.NoAutomationRuntime.Instance);
 
         // The active process keeps the devices in memory: a standby deleting one and moving its attributes would leave it
         // writing to attributes that no longer exist.
