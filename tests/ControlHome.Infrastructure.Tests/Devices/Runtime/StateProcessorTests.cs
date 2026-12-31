@@ -43,6 +43,45 @@ public sealed class StateProcessorTests
     }
 
     [Fact]
+    public async Task A_persons_device_that_was_out_of_reach_has_no_confirmed_value_until_it_reports_again()
+    {
+        await using var pipeline = new PipelineHarness();
+        var phone = PipelineHarness.Light(pipeline.IntegrationId, Guid.CreateVersion7());
+        phone.ExternalId = "phone-1";
+        phone.Endpoints[0].Id = Guid.CreateVersion7();
+        phone.Endpoints[0].Capabilities =
+        [
+            new EndpointCapability { Id = 90, CapabilityId = CapabilityIds.Presence, Attributes = [new DeviceAttribute { Id = 90, Key = "present" }] },
+        ];
+        pipeline.Registry.Register(phone);
+        pipeline.Registry.SetPersonDevices(new HashSet<Guid> { phone.Id });
+        var report = new StateReport("phone-1", Endpoint.MainKey, CapabilityIds.Presence, "present", StateValue.False, T0);
+        await ReachAsync(Availability.Online);
+        pipeline.Processor.ReportState(pipeline.IntegrationId, report);
+        await pipeline.SettleAsync();
+        Restored().ShouldBeFalse();
+
+        await ReachAsync(Availability.Offline);
+        await ReachAsync(Availability.Online);
+        Restored().ShouldBeTrue("only the availability came back");
+
+        pipeline.Processor.ReportState(pipeline.IntegrationId, report with { ObservedAtUtc = T0.AddMinutes(1) });
+        await pipeline.SettleAsync();
+        Restored().ShouldBeFalse();
+        pipeline.Cache.TryGet(90, out var heard).ShouldBeTrue();
+        heard.Breaks.ShouldBe(1, "the silence is still known after the report");
+        pipeline.Publisher.Deltas.ShouldBeEmpty("nobody sees them");
+
+        bool Restored() => pipeline.Cache.TryGet(90, out var state) && state.Restored;
+
+        async Task ReachAsync(Availability availability)
+        {
+            pipeline.Processor.ReportAvailability(pipeline.IntegrationId, "phone-1", availability);
+            await pipeline.SettleAsync();
+        }
+    }
+
+    [Fact]
     public async Task An_out_of_order_report_is_dropped()
     {
         await using var pipeline = new PipelineHarness();

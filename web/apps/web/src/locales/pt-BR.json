@@ -780,11 +780,28 @@
       "safety_permission_required": "Ela usa uma ação crítica de segurança que um administrador precisa permitir antes.",
       "loop_detected": "Foi interrompida porque automações ficaram iniciando umas às outras.",
       "too_many_runs": "Foi executada mais de 30 vezes em um minuto.",
-      "step_failed": "Esta etapa falhou de forma inesperada."
+      "step_failed": "Esta etapa falhou de forma inesperada.",
+      "person_device": "Este dispositivo pertence a uma pessoa, então os valores dele ficam ocultos. Use a pessoa.",
+      "person_not_shared": "Esta pessoa não compartilha onde está.",
+      "not_proven": "Um administrador permitiu isto, mas a execução veio do modo da casa, de uma presença informada à mão de uma pessoa cujo celular está sem resposta, ou de uma espera que começou antes de o app reiniciar ou de esta automação mudar. Assim nada é destrancado nem aberto.",
+      "mode_not_safety_critical": "O modo da casa nunca ajuda a destrancar ou abrir algo. Use outra coisa ou remova a ação crítica.",
+      "person_required": "Com uma ação que destranca ou abre algo, escolha uma pessoa. Quem conta como casa pode mudar sem você."
     },
     "scenes": {
       "not_found": "Esta cena não existe mais.",
       "in_use": "Uma automação usa esta cena. Remova-a de lá primeiro."
+    },
+    "people": {
+      "not_found": "Esta pessoa não está mais aqui.",
+      "only_the_person": "Só a própria pessoa pode decidir isso. Ela faz isso na página Pessoas.",
+      "account_in_use": "Esta conta já pertence a uma pessoa.",
+      "device_not_usable": "Este dispositivo não sabe dizer se alguém está em casa.",
+      "device_in_use": "Este dispositivo já pertence a outra pessoa.",
+      "too_many_devices": "São dispositivos demais para uma pessoa.",
+      "device_not_replaceable": "Este dispositivo pertence a uma pessoa, então não pode ser substituído. A pessoa precisa desvinculá-lo antes."
+    },
+    "notifications": {
+      "not_found": "Esta notificação já foi excluída."
     }
   },
   "integrationStatus": {
@@ -831,5 +848,12 @@
     "since": "{state} desde {time}",
     "throughout": "{state} o tempo todo",
     "energyTotal": "{amount} em {range}"
+  },
+  "homeMode": {
+    "label": "Modo da casa",
+    "home": "Em casa",
+    "away": "Fora",
+    "night": "Noite",
+    "vacation": "Férias"
   }
 }

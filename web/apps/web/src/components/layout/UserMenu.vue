@@ -32,6 +32,7 @@ const roleLabel = computed(() => {
 async function signOut(): Promise<void> {
   await session.logout()
   homeStore.reset()
+  toast.dismiss() // What is still on the screen was for the person who left.
   toast(t('shell.loggedOut'))
   await router.push({ name: 'login' })
 }

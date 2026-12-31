@@ -6,6 +6,7 @@ using ControlHome.Domain.Devices;
 using ControlHome.Domain.Files;
 using ControlHome.Domain.History;
 using ControlHome.Domain.Homes;
+using ControlHome.Domain.Notifications;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -69,6 +70,12 @@ public sealed class ControlHomeDbContext(DbContextOptions<ControlHomeDbContext> 
     public DbSet<AutomationRule> Automations => Set<AutomationRule>();
 
     public DbSet<AutomationRun> AutomationRuns => Set<AutomationRun>();
+
+    public DbSet<Person> People => Set<Person>();
+
+    public DbSet<PersonTracker> PersonTrackers => Set<PersonTracker>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

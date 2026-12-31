@@ -16,6 +16,7 @@ internal sealed class HomeConfiguration : IEntityTypeConfiguration<Home>
         builder.Property(h => h.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(h => h.Locale).HasMaxLength(16).IsRequired();
         builder.Property(h => h.Currency).HasMaxLength(3).IsFixedLength().IsUnicode(false).IsRequired();
+        builder.Property(h => h.Mode).HasConversion<string>().HasMaxLength(16).IsUnicode(false).HasDefaultValue(HomeMode.Home).HasSentinel(HomeMode.Home);
 
         // Flat shape stored as a native json column (SQL Server 2025, compatibility level 170).
         builder.ComplexProperty(h => h.Tariff, tariff => tariff.ToJson());

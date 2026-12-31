@@ -8,7 +8,9 @@ import { useAutomationContext } from '../context'
 import AttributeFields from './AttributeFields.vue'
 import ChoiceField from './ChoiceField.vue'
 import DurationField from './DurationField.vue'
+import ModeField from './ModeField.vue'
 import NumberField from './NumberField.vue'
+import PersonField from './PersonField.vue'
 import ValueField from './ValueField.vue'
 import WeekdayField from './WeekdayField.vue'
 
@@ -138,6 +140,31 @@ function setSunMinutes(value: number | null): void {
         @update:model-value="(forSeconds) => set({ forSeconds })"
       />
     </template>
+
+    <template v-else-if="modelValue.type === 'presence'">
+      <PersonField
+        :model-value="modelValue.personId"
+        :household-label="t(`automations.household.${modelValue.event}`)"
+        @update:model-value="(personId) => set({ personId })"
+      />
+      <ChoiceField
+        :model-value="modelValue.event"
+        :label="t('automations.fields.movement')"
+        :options="[
+          { value: 'arrives', label: t('automations.presence.arrives') },
+          { value: 'leaves', label: t('automations.presence.leaves') },
+        ]"
+        @update:model-value="(event) => set({ event })"
+      />
+    </template>
+
+    <ModeField
+      v-else-if="modelValue.type === 'mode'"
+      :model-value="modelValue.to ?? null"
+      :label="t('automations.fields.modeBecomes')"
+      :any-label="t('automations.fields.anyChange')"
+      @update:model-value="(to) => set({ to })"
+    />
 
     <template v-else>
       <AttributeFields

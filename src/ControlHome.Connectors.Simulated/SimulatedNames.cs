@@ -34,6 +34,8 @@ internal static class SimulatedNames
         ["Water tank"] = "Caixa d'água",
         ["Bathroom sensor"] = "Sensor do banheiro",
         ["Fridge plug"] = "Tomada da geladeira",
+        ["Phone 1"] = "Celular 1",
+        ["Phone 2"] = "Celular 2",
 
         // Controls of the 3-gang switch.
         ["Ceiling"] = "Teto",

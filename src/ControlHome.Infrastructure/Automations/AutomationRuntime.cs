@@ -1,10 +1,14 @@
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Automations;
 using ControlHome.Application.Devices;
+using ControlHome.Application.Notifications;
+using ControlHome.Application.People;
+using ControlHome.Application.Realtime;
 using ControlHome.Automation;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.Devices;
+using ControlHome.Infrastructure.Homes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -57,10 +61,13 @@ public sealed class AutomationRuntime(AutomationEngine engine, AutomationStore s
 }
 
 /// <summary>Current values for conditions, from the runtime's state cache.</summary>
-public sealed class CachedStateReader(DeviceRegistry registry, StateCache cache) : IStateReader
+public sealed class CachedStateReader(DeviceRegistry registry, StateCache cache, HomeRuntime home) : IStateReader
 {
+    public HomeReading Home => home.Reading;
+
+    /// <summary>A person's device has no value here: automations use the person, who decides whether they share it.</summary>
     public StateReading? Find(AttributeRef attribute) =>
-        registry.Find(attribute) is { } info && cache.TryGet(info.AttributeId, out var state)
+        registry.Find(attribute) is { } info && !registry.IsPersonDevice(info.DeviceId) && cache.TryGet(info.AttributeId, out var state)
             ? new StateReading(
                 state.Value,
                 state.LastChangedAtUtc,
@@ -78,7 +85,8 @@ public sealed class AutomationStateSubscriber(AutomationEngine engine, DeviceReg
         List<AttributeChange>? relevant = null;
         foreach (var change in changes)
         {
-            if ((change.Changed || change.IsEvent) && registry.TryGet(change.AttributeId, out var attribute))
+            if ((change.Changed || change.IsEvent) && registry.TryGet(change.AttributeId, out var attribute)
+                && !registry.IsPersonDevice(attribute.DeviceId))
             {
                 (relevant ??= []).Add(new AttributeChange(
                     DeviceRegistry.RefOf(attribute),
@@ -104,6 +112,18 @@ public static class AutomationRuntimeServiceCollectionExtensions
     /// <summary>The automation engine with its ports. The device runtime starts and stops it.</summary>
     public static IServiceCollection AddAutomationRuntime(this IServiceCollection services)
     {
+        services.TryAddSingleton(sp => new HomeRuntime(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            sp.GetRequiredService<DeviceRegistry>(),
+            sp.GetRequiredService<StateCache>(),
+            sp.GetRequiredService<IRealtimePublisher>(),
+            sp.GetRequiredService<NotificationSender>(),
+            sp.GetRequiredService<RuntimeClock>(),
+            // The engine reads the home from here.
+            new Lazy<AutomationEngine>(sp.GetRequiredService<AutomationEngine>),
+            sp.GetRequiredService<ILogger<HomeRuntime>>()));
+        services.Replace(ServiceDescriptor.Singleton<IHomeRuntime>(sp => sp.GetRequiredService<HomeRuntime>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStateChangeSubscriber, PresenceSubscriber>());
         services.TryAddSingleton<SceneRunner>();
         services.TryAddSingleton<IActionRunner, AutomationActionRunner>();
         services.TryAddSingleton<AutomationStore>();

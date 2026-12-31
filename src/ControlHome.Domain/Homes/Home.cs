@@ -23,6 +23,8 @@ public sealed class Home
     /// <summary>ISO 4217 currency code (e.g. <c>BRL</c>).</summary>
     public string Currency { get; set; } = "BRL";
 
+    public HomeMode Mode { get; set; }
+
     public Tariff Tariff { get; set; } = new();
 
     /// <summary>Set once, when the first-run setup completes; never cleared.</summary>

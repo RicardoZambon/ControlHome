@@ -43,7 +43,9 @@
     "sun": "Nascer ou pôr do sol",
     "time": "Horário",
     "state": "Dispositivo muda",
-    "threshold": "Valor passa de um limite"
+    "threshold": "Valor passa de um limite",
+    "presence": "Alguém chega ou sai",
+    "mode": "Modo da casa muda"
   },
   "conditions": {
     "state": "Estado de um dispositivo",
@@ -51,7 +53,9 @@
     "time": "Horário",
     "all": "Todas estas",
     "any": "Qualquer uma destas",
-    "not": "Não"
+    "not": "Não",
+    "presence": "Alguém está em casa ou fora",
+    "mode": "Modo da casa"
   },
   "steps": {
     "command": "Controlar um dispositivo",
@@ -60,7 +64,8 @@
     "notify": "Mostrar uma mensagem",
     "done": "feito",
     "failed": "falhou",
-    "interrupted": "interrompido"
+    "interrupted": "interrompido",
+    "mode": "Mudar o modo da casa"
   },
   "fields": {
     "name": "Nome",
@@ -90,9 +95,13 @@
     "scene": "Cena",
     "wait": "Esperar por",
     "message": "Mensagem",
-    "messageHelp": "Aparece em todas as páginas do ControlHome abertas naquele momento. Não é enviada ao celular e depois só pode ser vista no histórico de execuções.",
+    "messageHelp": "Vai para as notificações de todas as contas. Se a automação olha para pessoas, só recebe quem pode vê-las.",
     "continueOnError": "Continuar se isto falhar",
-    "mode": "Se iniciar de novo durante a execução"
+    "mode": "Se iniciar de novo durante a execução",
+    "person": "Pessoa",
+    "movement": "O que acontece",
+    "modeBecomes": "Muda para",
+    "homeMode": "Modo da casa"
   },
   "match": {
     "all": "Todas",
@@ -149,7 +158,28 @@
     "notify": "Mensagem: {message}",
     "startedBy": "Iniciada por {name}",
     "removedDevice": "Dispositivo removido",
-    "removedScene": "cena removida"
+    "removedScene": "cena removida",
+    "presence": {
+      "arrives": "{name} chega",
+      "leaves": "{name} sai",
+      "home": "{name} está em casa",
+      "away": "{name} está fora",
+      "unknown": "Não se sabe se {name} está em casa"
+    },
+    "household": {
+      "arrives": "A primeira pessoa chega",
+      "leaves": "A última pessoa sai",
+      "home": "Alguém está em casa",
+      "away": "Todos estão fora",
+      "unknown": "Não se sabe se há alguém em casa"
+    },
+    "byHand": "(informado à mão)",
+    "modeBecomes": "Modo da casa muda para {mode}",
+    "modeChanges": "Modo da casa muda",
+    "modeIs": "Modo da casa é {mode}",
+    "modeWas": "Modo da casa era {mode}",
+    "setMode": "Modo da casa: {mode}",
+    "removedPerson": "alguém que não aparece mais"
   },
   "status": {
     "running": "Em execução",
@@ -185,6 +215,14 @@
       "name": "Porta aberta",
       "description": "Mostra uma mensagem quando uma porta fica aberta por 10 minutos.",
       "message": "Uma porta está aberta há 10 minutos."
+    },
+    "everybody-left": {
+      "name": "Todos saíram",
+      "description": "Muda o modo da casa para fora quando a última pessoa sai."
+    },
+    "somebody-home": {
+      "name": "Alguém chegou",
+      "description": "Muda o modo da casa para em casa quando a primeira pessoa chega."
     }
   },
   "safety": {
@@ -228,5 +266,18 @@
     "emptyMember": "Ainda não há cenas. Um administrador pode criá-las.",
     "none": "Ainda não há cenas. Crie uma primeiro.",
     "deleteDescription": "Os dispositivos ficam como estão. Uma cena usada por uma automação não pode ser excluída."
-  }
+  },
+  "presence": {
+    "arrives": "Chega",
+    "leaves": "Sai",
+    "home": "Em casa",
+    "away": "Fora"
+  },
+  "household": {
+    "arrives": "A primeira que chegar",
+    "leaves": "A última que sair",
+    "home": "Qualquer uma",
+    "away": "Todas"
+  },
+  "personHelp": "Só contam as pessoas que compartilham onde estão."
 }

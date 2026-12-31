@@ -6,7 +6,10 @@ import { useI18n } from 'vue-i18n'
 import { findSchema, isLocked, type ConditionDraft } from '../builder'
 import { useAutomationContext } from '../context'
 import AttributeFields from './AttributeFields.vue'
+import ChoiceField from './ChoiceField.vue'
+import ModeField from './ModeField.vue'
 import NumberField from './NumberField.vue'
+import PersonField from './PersonField.vue'
 import ValueField from './ValueField.vue'
 import WeekdayField from './WeekdayField.vue'
 
@@ -97,6 +100,28 @@ const unit = computed(() => {
         @update:model-value="(weekdays) => set({ weekdays })"
       />
     </template>
+    <template v-else-if="condition.type === 'presence'">
+      <PersonField
+        :model-value="condition.personId"
+        :household-label="t(`automations.household.${condition.is === 'away' ? 'away' : 'home'}`)"
+        @update:model-value="(personId) => set({ personId })"
+      />
+      <ChoiceField
+        :model-value="condition.is"
+        :label="t('automations.fields.is')"
+        :options="[
+          { value: 'home', label: t('automations.presence.home') },
+          { value: 'away', label: t('automations.presence.away') },
+        ]"
+        @update:model-value="(is) => set({ is })"
+      />
+    </template>
+    <ModeField
+      v-else-if="condition.type === 'mode'"
+      :model-value="condition.is"
+      :label="t('automations.fields.homeMode')"
+      @update:model-value="(is) => is && set({ is })"
+    />
     <div class="flex items-center gap-3 sm:col-span-2">
       <Switch
         :id="`${id}-not`"

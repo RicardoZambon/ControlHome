@@ -1,6 +1,6 @@
 namespace ControlHome.Domain.Automations;
 
-/// <summary>Walks a definition's parts and moves its endpoint references (a device was replaced by another).</summary>
+/// <summary>Walks a definition's parts and moves its references (a device was replaced, or a backup met a person who is here).</summary>
 public static class AutomationReferences
 {
     /// <summary>The condition and everything below it.</summary>
@@ -25,11 +25,11 @@ public static class AutomationReferences
         }
     }
 
-    /// <summary>The definition with every endpoint in <paramref name="endpoints"/> replaced by its new one.</summary>
-    public static AutomationDefinition Remap(AutomationDefinition definition, IReadOnlyDictionary<Guid, Guid> endpoints)
+    /// <summary>The definition with every endpoint and person in <paramref name="ids"/> replaced by its new one.</summary>
+    public static AutomationDefinition Remap(AutomationDefinition definition, IReadOnlyDictionary<Guid, Guid> ids)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        ArgumentNullException.ThrowIfNull(endpoints);
+        ArgumentNullException.ThrowIfNull(ids);
         return definition with
         {
             Triggers =
@@ -38,6 +38,7 @@ public static class AutomationReferences
                 {
                     StateTrigger state => state with { EndpointId = Map(state.EndpointId) },
                     ThresholdTrigger threshold => threshold with { EndpointId = Map(threshold.EndpointId) },
+                    PresenceTrigger { PersonId: { } person } presence => presence with { PersonId = Map(person) },
                     _ => t,
                 }),
             ],
@@ -45,7 +46,7 @@ public static class AutomationReferences
             Actions = [.. definition.Actions.Select(a => a is CommandAction command ? command with { EndpointId = Map(command.EndpointId) } : a)],
         };
 
-        Guid Map(Guid id) => endpoints.GetValueOrDefault(id, id);
+        Guid Map(Guid id) => ids.GetValueOrDefault(id, id);
 
         AutomationCondition RemapCondition(AutomationCondition condition) => condition switch
         {
@@ -54,6 +55,7 @@ public static class AutomationReferences
             NotCondition not => new NotCondition(RemapCondition(not.Condition)),
             StateCondition state => state with { EndpointId = Map(state.EndpointId) },
             ThresholdCondition threshold => threshold with { EndpointId = Map(threshold.EndpointId) },
+            PresenceCondition { PersonId: { } person } presence => presence with { PersonId = Map(person) },
             _ => condition,
         };
     }

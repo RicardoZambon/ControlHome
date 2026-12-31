@@ -131,7 +131,9 @@ export type AutomationAction = ({
     type: 'delay';
 } & AutomationActionDelayAction) | ({
     type: 'notify';
-} & AutomationActionNotifyAction);
+} & AutomationActionNotifyAction) | ({
+    type: 'mode';
+} & AutomationActionModeAction);
 
 /**
  * Sends a command to an endpoint.
@@ -161,7 +163,20 @@ export type AutomationActionDelayAction = {
 };
 
 /**
- * Shows a message on every open ControlHome page and keeps it in the run's trace.
+ * Sets the home mode.
+ */
+export type AutomationActionModeAction = {
+    type?: 'mode';
+    mode: HomeMode;
+    /**
+     * Go on with the next step when this one fails (otherwise the run ends as failed).
+     */
+    continueOnError?: boolean;
+};
+
+/**
+ * Puts a message into the notification center of everybody. When the run looked at people, only of those who may see where
+ * all of them are.
  */
 export type AutomationActionNotifyAction = {
     type?: 'notify';
@@ -199,7 +214,11 @@ export type AutomationCondition = ({
     type: 'threshold';
 } & AutomationConditionThresholdCondition) | ({
     type: 'time';
-} & AutomationConditionTimeCondition);
+} & AutomationConditionTimeCondition) | ({
+    type: 'mode';
+} & AutomationConditionModeCondition) | ({
+    type: 'presence';
+} & AutomationConditionPresenceCondition);
 
 /**
  * Every condition is met.
@@ -218,11 +237,29 @@ export type AutomationConditionAnyCondition = {
 };
 
 /**
+ * The home is in this mode.
+ */
+export type AutomationConditionModeCondition = {
+    type?: 'mode';
+    is: HomeMode;
+};
+
+/**
  * The condition is not met (an unknown value stays unknown, so it does not count).
  */
 export type AutomationConditionNotCondition = {
     type?: 'not';
     condition: AutomationCondition;
+};
+
+/**
+ * A person is at home or away. Without a person: anybody is at home, or everybody is away. Only people who share where they
+ * are count; an unknown state stays unknown.
+ */
+export type AutomationConditionPresenceCondition = {
+    type?: 'presence';
+    is: PresenceState;
+    personId?: null | string;
 };
 
 /**
@@ -315,23 +352,6 @@ export type AutomationDto = {
 };
 
 /**
- * A message from an automation, shown on every open page (hub `AutomationNotified`).
- */
-export type AutomationNotificationDto = {
-    automationId: string;
-    automationName: string;
-    /**
-     * What the automation says; `null` for a message of the app itself (Code).
-     */
-    message: null | string;
-    /**
-     * An error code, e.g. when loop protection switched the automation off.
-     */
-    code: null | string;
-    sentAtUtc: string;
-};
-
-/**
  * Something in a scene or automation that does not work.
  */
 export type AutomationProblemDto = {
@@ -390,7 +410,29 @@ export type AutomationTrigger = ({
     type: 'state';
 } & AutomationTriggerStateTrigger) | ({
     type: 'threshold';
-} & AutomationTriggerThresholdTrigger);
+} & AutomationTriggerThresholdTrigger) | ({
+    type: 'mode';
+} & AutomationTriggerModeTrigger) | ({
+    type: 'presence';
+} & AutomationTriggerPresenceTrigger);
+
+/**
+ * The home mode changes. Every Member may set the mode, so a run started this way never sends a safety-critical command.
+ */
+export type AutomationTriggerModeTrigger = {
+    type?: 'mode';
+    to?: null | HomeMode;
+};
+
+/**
+ * Somebody comes home or goes. Without a person it means the household: the first one who arrives, or the last one who
+ * leaves. Only people who share where they are count.
+ */
+export type AutomationTriggerPresenceTrigger = {
+    type?: 'presence';
+    event: PresenceEvent;
+    personId?: null | string;
+};
 
 /**
  * An attribute changes to a value. Values that become known (after a start) never count as a change.
@@ -643,6 +685,16 @@ export type ConditionTrace = {
     attribute?: null | string;
     actual?: null | StateValue;
     children?: null | Array<ConditionTrace>;
+    mode?: null | HomeMode;
+    presence?: null | PresenceState;
+    /**
+     * Who, or `null` for the household.
+     */
+    personId?: null | string;
+    /**
+     * Everybody whose state counted, for a presence condition.
+     */
+    people?: null | Array<string>;
 };
 
 /**
@@ -726,6 +778,22 @@ export type CreateIntegrationRequest = {
      */
     name: string;
     config: null | JsonElement;
+};
+
+export type CreatePersonRequest = {
+    name: string;
+    /**
+     * Their account, chosen once. Without one the Admins manage them.
+     */
+    userId: null | string;
+    /**
+     * Endpoints with the presence capability.
+     */
+    endpointIds: Array<string>;
+    /**
+     * How long all devices must report "not present" before they are away.
+     */
+    awayAfterMinutes: number;
 };
 
 export type CreateUserRequest = {
@@ -868,6 +936,13 @@ export type DatabaseSetupRequest = {
     trustServerCertificate: boolean;
 };
 
+export type DeleteNotificationsRequest = {
+    /**
+     * The ones the page showed as read.
+     */
+    ids: Array<string>;
+};
+
 /**
  * A child device of a DeviceDetailDto.
  */
@@ -918,6 +993,10 @@ export type DeviceDetailDto = {
      * Devices of other integrations with the same MAC address or serial number.
      */
     possibleDuplicateIds: Array<string>;
+    /**
+     * It shows where a person is, so it has no values and no availability for anybody.
+     */
+    belongsToPerson?: boolean;
 };
 
 /**
@@ -952,6 +1031,10 @@ export type DeviceSummaryDto = {
      * (remove one, or move this one's settings and history with `POST /api/devices/{id}/replace`). Empty when none.
      */
     possibleDuplicateIds: Array<string>;
+    /**
+     * It shows where a person is, so it has no values and no availability for anybody.
+     */
+    belongsToPerson?: boolean;
 };
 
 /**
@@ -1255,6 +1338,7 @@ export type HomeDto = {
     pricePerKwh: null | number;
     setupCompletedAtUtc: null | string;
     createdAtUtc: string;
+    mode: HomeMode;
 };
 
 /**
@@ -1281,6 +1365,11 @@ export type HomeInput = {
      */
     pricePerKwh: null | number;
 };
+
+/**
+ * What the home is set to. People or automations change it; presence alone never does.
+ */
+export type HomeMode = 'home' | 'away' | 'night' | 'vacation';
 
 export type HttpValidationProblemDetails = {
     type?: null | string;
@@ -1384,11 +1473,95 @@ export type MeDto = {
 };
 
 /**
+ * A message for the reader.
+ */
+export type NotificationDto = {
+    id: string;
+    /**
+     * The automation that sent it, if any (it may be gone).
+     */
+    automationId: null | string;
+    /**
+     * The automation's or the person's name.
+     */
+    title: string;
+    /**
+     * What an automation says; `null` for a message of the app itself (Code).
+     */
+    message: null | string;
+    /**
+     * Why the app wrote it: an error code or a NotificationCodes value.
+     */
+    code: null | string;
+    createdAtUtc: string;
+    /**
+     * When it came last.
+     */
+    lastAtUtc: string;
+    /**
+     * How often it came while it was unread.
+     */
+    count: number;
+    readAtUtc: null | string;
+};
+
+/**
+ * A notification that just came (hub `NotificationReceived`, only for its recipient).
+ */
+export type NotificationReceivedDto = {
+    notification: NotificationDto;
+    /**
+     * The same one came a moment ago: do not pop it up again.
+     */
+    quiet: boolean;
+};
+
+/**
  * A page of items; pass NextCursor back as `cursor` to get the next page (null = last page).
  */
 export type PagedResultOfAuditEntryDto = {
     items: Array<AuditEntryDto>;
     nextCursor: null | number;
+};
+
+/**
+ * Somebody who lives here, as the reader may see them.
+ */
+export type PersonDto = {
+    id: string;
+    name: string;
+    userId: null | string;
+    /**
+     * The reader's own card.
+     */
+    isMe: boolean;
+    /**
+     * The reader may switch tracking and sharing on, and set the state by hand.
+     */
+    canDecide: boolean;
+    /**
+     * Their devices count.
+     */
+    tracked: boolean;
+    /**
+     * Admins, Members and automations see where they are.
+     */
+    shared: boolean;
+    state: null | PresenceState;
+    /**
+     * The state was chosen on a page.
+     */
+    setByHand: boolean;
+    /**
+     * Their devices are silent, so the state may be old.
+     */
+    unconfirmed: boolean;
+    stateSinceUtc: null | string;
+    awayAfterMinutes: number;
+    /**
+     * Their devices; `null` when the reader may not see them.
+     */
+    endpointIds: null | Array<string>;
 };
 
 /**
@@ -1446,6 +1619,13 @@ export type PointCmDto = {
     y: number;
 };
 
+export type PresenceEvent = 'arrives' | 'leaves';
+
+/**
+ * Whether somebody is at home.
+ */
+export type PresenceState = 'unknown' | 'home' | 'away';
+
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -1460,6 +1640,13 @@ export type ProblemDetails = {
      * Correlates the response with the server log.
      */
     traceId?: string;
+};
+
+export type ReadNotificationsRequest = {
+    /**
+     * The ones the page showed.
+     */
+    ids: Array<string>;
 };
 
 /**
@@ -1747,6 +1934,22 @@ export type SetFavoriteRequest = {
     favorite: boolean;
 };
 
+export type SetHomeModeRequest = {
+    mode: HomeMode;
+};
+
+export type SetPersonSharingRequest = {
+    tracked: boolean;
+    shared: boolean;
+};
+
+export type SetPersonStateRequest = {
+    /**
+     * `home` or `away`.
+     */
+    state: PresenceState;
+};
+
 /**
  * Sets or changes the signed-in user's safety PIN (`PUT /api/auth/me/pin`).
  */
@@ -1875,6 +2078,7 @@ export type StepTrace = {
     sceneId?: null | string;
     seconds?: null | number;
     message?: null | string;
+    mode?: null | HomeMode;
 };
 
 /**
@@ -1944,6 +2148,20 @@ export type TriggerTrace = {
      * The user name, for a manual run.
      */
     by?: null | string;
+    mode?: null | HomeMode;
+    event?: null | PresenceEvent;
+    /**
+     * Who, or `null` for the household.
+     */
+    personId?: null | string;
+    /**
+     * Somebody chose the state on a page, so the run may not send safety-critical commands.
+     */
+    byHand?: boolean;
+    /**
+     * Everybody whose state counted, for a presence trigger.
+     */
+    people?: null | Array<string>;
 };
 
 /**
@@ -2025,6 +2243,12 @@ export type UpdateIntegrationRequest = {
      * A disabled integration's runtime does not run; its devices stay (availability Unknown).
      */
     enabled: boolean;
+};
+
+export type UpdatePersonRequest = {
+    name: string;
+    endpointIds: Array<string>;
+    awayAfterMinutes: number;
 };
 
 export type UpdateProfileRequest = {
@@ -2834,6 +3058,51 @@ export type UpdateHomeResponses = {
 };
 
 export type UpdateHomeResponse = UpdateHomeResponses[keyof UpdateHomeResponses];
+
+export type SetHomeModeData = {
+    body: SetHomeModeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/home/mode';
+};
+
+export type SetHomeModeErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type SetHomeModeError = SetHomeModeErrors[keyof SetHomeModeErrors];
+
+export type SetHomeModeResponses = {
+    /**
+     * OK
+     */
+    200: HomeDto;
+};
+
+export type SetHomeModeResponse = SetHomeModeResponses[keyof SetHomeModeResponses];
 
 export type ListAuditData = {
     body?: never;
@@ -5184,3 +5453,434 @@ export type ListAutomationRunsResponses = {
 };
 
 export type ListAutomationRunsResponse = ListAutomationRunsResponses[keyof ListAutomationRunsResponses];
+
+export type ListPeopleData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/people';
+};
+
+export type ListPeopleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type ListPeopleError = ListPeopleErrors[keyof ListPeopleErrors];
+
+export type ListPeopleResponses = {
+    /**
+     * OK
+     */
+    200: Array<PersonDto>;
+};
+
+export type ListPeopleResponse = ListPeopleResponses[keyof ListPeopleResponses];
+
+export type CreatePersonData = {
+    body: CreatePersonRequest;
+    path?: never;
+    query?: never;
+    url: '/api/people';
+};
+
+export type CreatePersonErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type CreatePersonError = CreatePersonErrors[keyof CreatePersonErrors];
+
+export type CreatePersonResponses = {
+    /**
+     * Created
+     */
+    201: PersonDto;
+};
+
+export type CreatePersonResponse = CreatePersonResponses[keyof CreatePersonResponses];
+
+export type DeletePersonData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/people/{id}';
+};
+
+export type DeletePersonErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type DeletePersonError = DeletePersonErrors[keyof DeletePersonErrors];
+
+export type DeletePersonResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeletePersonResponse = DeletePersonResponses[keyof DeletePersonResponses];
+
+export type UpdatePersonData = {
+    body: UpdatePersonRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/people/{id}';
+};
+
+export type UpdatePersonErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Locked
+     */
+    423: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type UpdatePersonError = UpdatePersonErrors[keyof UpdatePersonErrors];
+
+export type UpdatePersonResponses = {
+    /**
+     * OK
+     */
+    200: PersonDto;
+};
+
+export type UpdatePersonResponse = UpdatePersonResponses[keyof UpdatePersonResponses];
+
+export type SetPersonSharingData = {
+    body: SetPersonSharingRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/people/{id}/sharing';
+};
+
+export type SetPersonSharingErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type SetPersonSharingError = SetPersonSharingErrors[keyof SetPersonSharingErrors];
+
+export type SetPersonSharingResponses = {
+    /**
+     * OK
+     */
+    200: PersonDto;
+};
+
+export type SetPersonSharingResponse = SetPersonSharingResponses[keyof SetPersonSharingResponses];
+
+export type ReleasePersonDevicesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/people/{id}/devices';
+};
+
+export type ReleasePersonDevicesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type ReleasePersonDevicesError = ReleasePersonDevicesErrors[keyof ReleasePersonDevicesErrors];
+
+export type ReleasePersonDevicesResponses = {
+    /**
+     * OK
+     */
+    200: PersonDto;
+};
+
+export type ReleasePersonDevicesResponse = ReleasePersonDevicesResponses[keyof ReleasePersonDevicesResponses];
+
+export type SetPersonStateData = {
+    body: SetPersonStateRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/people/{id}/state';
+};
+
+export type SetPersonStateErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+    /**
+     * Service Unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type SetPersonStateError = SetPersonStateErrors[keyof SetPersonStateErrors];
+
+export type SetPersonStateResponses = {
+    /**
+     * OK
+     */
+    200: PersonDto;
+};
+
+export type SetPersonStateResponse = SetPersonStateResponses[keyof SetPersonStateResponses];
+
+export type ListNotificationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/notifications';
+};
+
+export type ListNotificationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type ListNotificationsError = ListNotificationsErrors[keyof ListNotificationsErrors];
+
+export type ListNotificationsResponses = {
+    /**
+     * OK
+     */
+    200: Array<NotificationDto>;
+};
+
+export type ListNotificationsResponse = ListNotificationsResponses[keyof ListNotificationsResponses];
+
+export type ReadNotificationsData = {
+    body: ReadNotificationsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/notifications/read';
+};
+
+export type ReadNotificationsErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type ReadNotificationsError = ReadNotificationsErrors[keyof ReadNotificationsErrors];
+
+export type ReadNotificationsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type ReadNotificationsResponse = ReadNotificationsResponses[keyof ReadNotificationsResponses];
+
+export type DeleteNotificationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/notifications/{id}';
+};
+
+export type DeleteNotificationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteNotificationError = DeleteNotificationErrors[keyof DeleteNotificationErrors];
+
+export type DeleteNotificationResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteNotificationResponse = DeleteNotificationResponses[keyof DeleteNotificationResponses];
+
+export type DeleteReadNotificationsData = {
+    body: DeleteNotificationsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/notifications/delete';
+};
+
+export type DeleteReadNotificationsErrors = {
+    /**
+     * Bad Request
+     */
+    400: HttpValidationProblemDetails;
+    /**
+     * Unauthorized
+     */
+    401: ProblemDetails;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type DeleteReadNotificationsError = DeleteReadNotificationsErrors[keyof DeleteReadNotificationsErrors];
+
+export type DeleteReadNotificationsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteReadNotificationsResponse = DeleteReadNotificationsResponses[keyof DeleteReadNotificationsResponses];

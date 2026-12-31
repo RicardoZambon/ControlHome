@@ -20,6 +20,7 @@ public sealed record DeviceListQuery(int? RoomId = null, Guid? IntegrationId = n
 /// Devices of other integrations with the same MAC address or serial number: most likely the same hardware reached twice
 /// (remove one, or move this one's settings and history with <c>POST /api/devices/{id}/replace</c>). Empty when none.
 /// </param>
+/// <param name="BelongsToPerson">It shows where a person is, so it has no values and no availability for anybody.</param>
 public sealed record DeviceSummaryDto(
     Guid Id,
     Guid IntegrationId,
@@ -32,7 +33,8 @@ public sealed record DeviceSummaryDto(
     bool IsOrphaned,
     DateTimeOffset? LastSeenAtUtc,
     IReadOnlyList<EndpointDto> Endpoints,
-    IReadOnlyList<Guid> PossibleDuplicateIds);
+    IReadOnlyList<Guid> PossibleDuplicateIds,
+    bool BelongsToPerson = false);
 
 /// <summary>A device with its vendor details (<c>GET /api/devices/{id}</c>).</summary>
 /// <param name="ConnectorKey">The integration's connector, e.g. <c>simulated</c>.</param>
@@ -40,6 +42,7 @@ public sealed record DeviceSummaryDto(
 /// <param name="Connections">Hardware identifiers (<c>mac</c>, <c>serial</c>, …).</param>
 /// <param name="Children">Devices reached through this one (e.g. an NVR's cameras), by name.</param>
 /// <param name="PossibleDuplicateIds">Devices of other integrations with the same MAC address or serial number.</param>
+/// <param name="BelongsToPerson">It shows where a person is, so it has no values and no availability for anybody.</param>
 public sealed record DeviceDetailDto(
     Guid Id,
     Guid IntegrationId,
@@ -61,7 +64,8 @@ public sealed record DeviceDetailDto(
     DateTimeOffset CreatedAtUtc,
     IReadOnlyList<EndpointDto> Endpoints,
     IReadOnlyList<DeviceChildDto> Children,
-    IReadOnlyList<Guid> PossibleDuplicateIds);
+    IReadOnlyList<Guid> PossibleDuplicateIds,
+    bool BelongsToPerson = false);
 
 /// <summary>A child device of a <see cref="DeviceDetailDto"/>.</summary>
 public sealed record DeviceChildDto(Guid Id, string Name);

@@ -80,16 +80,6 @@ public sealed record SetAutomationEnabledRequest(bool Enabled);
 /// <summary>The run started; follow it with <c>GET /api/automations/{id}/runs</c>.</summary>
 public sealed record AutomationRunAcceptedDto(Guid RunId);
 
-/// <summary>A message from an automation, shown on every open page (hub <c>AutomationNotified</c>).</summary>
-/// <param name="Message">What the automation says; <c>null</c> for a message of the app itself (<paramref name="Code"/>).</param>
-/// <param name="Code">An error code, e.g. when loop protection switched the automation off.</param>
-public sealed record AutomationNotificationDto(
-    Guid AutomationId,
-    string AutomationName,
-    string? Message,
-    string? Code,
-    DateTimeOffset SentAtUtc);
-
 public sealed class SaveSceneRequestValidator : AbstractValidator<SaveSceneRequest>
 {
     public SaveSceneRequestValidator()

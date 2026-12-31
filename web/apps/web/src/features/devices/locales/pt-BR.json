@@ -30,7 +30,8 @@
     "back": "Todos os dispositivos",
     "notFound": "Dispositivo não encontrado",
     "offline": "Este dispositivo não está acessível agora. Os controles voltam assim que ele voltar.",
-    "more": "Mais ações"
+    "more": "Mais ações",
+    "belongsToPerson": "Este dispositivo pertence a uma pessoa, então ninguém vê os valores dele aqui. A página Pessoas mostra quem está em casa."
   },
   "favorite": {
     "label": "Favorito",

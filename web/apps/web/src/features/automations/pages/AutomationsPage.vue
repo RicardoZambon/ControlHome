@@ -24,12 +24,13 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../../../components/PageHeader.vue'
 import { useProblem } from '../../../composables/useProblem'
+import { useStepUp } from '../../../composables/useStepUp'
 import { formatDateTime } from '../../../lib/format'
 import { unwrap } from '../../../lib/problem'
 import { useSessionStore } from '../../../stores/session'
 import RunStatusBadge from '../components/RunStatusBadge.vue'
 import { provideAutomationContext } from '../context'
-import { onAutomationsChanged, useStepUp } from '../useAutomationHome'
+import { onAutomationsChanged } from '../useAutomationHome'
 
 /** What the home does by itself (automations), and commands sent together at a tap (scenes). */
 const { t, locale } = useI18n()

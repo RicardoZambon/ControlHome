@@ -602,6 +602,25 @@ public sealed class RuntimeTests : IDisposable
         await st.WaitUntilAsync(() => st.Context.Availability.Contains((StFixtures.DeviceId(StFixtures.Plug), Availability.Offline)), "the plug is offline");
     }
 
+    [Fact]
+    public async Task A_device_that_is_back_says_everything_again()
+    {
+        Rooms();
+        Listing(StFixtures.ListingItem(StFixtures.Light, Location));
+        await using var st = Harness();
+        st.Start();
+        await st.WaitUntilAsync(() => st.Runtime.Polls == 1, "the first poll");
+        var reported = st.Context.States.Count;
+
+        Listing(StFixtures.ListingItem(StFixtures.Light, Location, health: "OFFLINE"));
+        await NextPollAsync(st);
+        st.Context.States.Count.ShouldBe(reported);
+        Listing(StFixtures.ListingItem(StFixtures.Light, Location));
+        await NextPollAsync(st);
+
+        st.Context.States.Count.ShouldBe(2 * reported);
+    }
+
     private StHarness Harness(MemorySecretStore? secrets = null, string? config = null, Microsoft.Extensions.Logging.ILogger? logger = null) =>
         new(_fake, secrets ?? StHarness.OAuthSecrets(validFor: TimeSpan.FromHours(20)), config ?? StHarness.OAuthConfig(), logger: logger);
 

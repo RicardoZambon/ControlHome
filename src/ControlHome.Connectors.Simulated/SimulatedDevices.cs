@@ -30,14 +30,16 @@ internal sealed class SimulatedHome
         _random = new Random(settings.Seed);
 
         // The basic preset; "demo" adds the rest of the demo home after the same first five devices.
-        List<SimulatedDevice> devices =
-        [
-            new SimulatedLight(settings.Seed, _random),
-            new SimulatedPlug(settings.Seed, _random),
-            new SimulatedAirConditioner(settings.Seed, _random),
-            new SimulatedContactSensor(settings.Seed, _random),
-            new SimulatedLock(settings.Seed),
-        ];
+        List<SimulatedDevice> devices = settings.Preset == SimulatedSettings.PhonesPreset
+            ? [new SimulatedPhone(1, settings.Seed), new SimulatedPhone(2, settings.Seed)]
+            :
+            [
+                new SimulatedLight(settings.Seed, _random),
+                new SimulatedPlug(settings.Seed, _random),
+                new SimulatedAirConditioner(settings.Seed, _random),
+                new SimulatedContactSensor(settings.Seed, _random),
+                new SimulatedLock(settings.Seed),
+            ];
         if (settings.Preset == SimulatedSettings.DemoPreset)
         {
             devices.AddRange(SimulatedDemoDevices.Create(settings.Seed, _random));
@@ -80,11 +82,11 @@ internal abstract class SimulatedDevice(string externalId, int index, int seed)
 
     public abstract string Name { get; }
 
-    public abstract string DeviceClass { get; }
+    public abstract string? DeviceClass { get; }
 
     public abstract string Model { get; }
 
-    public abstract string SuggestedRoom { get; }
+    public abstract string? SuggestedRoom { get; }
 
     /// <summary>The device it is reached through (a camera's NVR), or <c>null</c>.</summary>
     public virtual string? ParentExternalId => null;
@@ -112,7 +114,7 @@ internal abstract class SimulatedDevice(string externalId, int index, int seed)
                 $"02:00:{(seed >> 16) & 0xFF:X2}:{(seed >> 8) & 0xFF:X2}:{seed & 0xFF:X2}:{index:X2}"),
             ["serial"] = string.Create(CultureInfo.InvariantCulture, $"SIM-{seed}-{index}"),
         },
-        SimulatedNames.In(language, SuggestedRoom),
+        SuggestedRoom is null ? null : SimulatedNames.In(language, SuggestedRoom),
         [.. Endpoints.Select(e => e.Name is null ? e : e with { Name = SimulatedNames.In(language, e.Name) })]);
 
     /// <summary>The current value of every attribute, in a fixed order.</summary>
@@ -447,6 +449,24 @@ internal sealed class SimulatedContactSensor : SimulatedDevice
 
         _batteryPct = Math.Max(0, _batteryPct - 0.002);
     }
+
+    public override void Apply(DeviceCommand command, DateTimeOffset now) => throw Unsupported(command);
+}
+
+/// <summary>A phone that is always at home: <c>presence</c>. It shows who is at home once it belongs to a person.</summary>
+internal sealed class SimulatedPhone(int number, int seed) : SimulatedDevice($"phone-{number}", 20 + number, seed)
+{
+    public override string Name => $"Phone {number}";
+
+    public override string? DeviceClass => null;
+
+    public override string Model => "Simulated phone";
+
+    public override string? SuggestedRoom => null;
+
+    public override IReadOnlyList<CapabilityBinding> Capabilities { get; } = [CapabilityBinding.Of(CapabilityIds.Presence)];
+
+    public override IEnumerable<SimulatedValue> Snapshot() => [new(CapabilityIds.Presence, "present", StateValue.True)];
 
     public override void Apply(DeviceCommand command, DateTimeOffset now) => throw Unsupported(command);
 }

@@ -1,6 +1,7 @@
+using System.Globalization;
 using System.Security.Claims;
-using ControlHome.Application.Automations;
 using ControlHome.Application.Identity;
+using ControlHome.Application.Notifications;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using Microsoft.AspNetCore.Authorization;
@@ -76,10 +77,17 @@ public interface IHomeClient
 
     Task AutomationsChanged();
 
-    Task AutomationNotified(AutomationNotificationDto notification);
+    Task HomeChanged();
+
+    Task PeopleChanged();
+
+    Task NotificationReceived(NotificationReceivedDto notification);
+
+    Task NotificationsChanged();
 }
 
-/// <summary><see cref="IRealtimePublisher"/> over <see cref="HomeHub"/>: every message goes to every connected user.</summary>
+/// <summary><see cref="IRealtimePublisher"/> over <see cref="HomeHub"/>: a message goes to every connected user, except
+/// about people and notifications: those go only to the accounts named.</summary>
 public sealed class HomeHubPublisher(IHubContext<HomeHub, IHomeClient> hub) : IRealtimePublisher
 {
     public Task StateChangedAsync(IReadOnlyList<StateDelta> deltas, CancellationToken cancellationToken) =>
@@ -100,6 +108,26 @@ public sealed class HomeHubPublisher(IHubContext<HomeHub, IHomeClient> hub) : IR
 
     public Task AutomationsChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.AutomationsChanged();
 
-    public Task AutomationNotifiedAsync(AutomationNotificationDto notification, CancellationToken cancellationToken) =>
-        hub.Clients.All.AutomationNotified(notification);
+    public Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return hub.Clients.Users([.. userIds.Select(UserIdOf)]).AutomationsChanged();
+    }
+
+    public Task HomeChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.HomeChanged();
+
+    public Task PeopleChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        return hub.Clients.Users([.. userIds.Select(UserIdOf)]).PeopleChanged();
+    }
+
+    public Task NotificationReceivedAsync(Guid userId, NotificationReceivedDto notification, CancellationToken cancellationToken) =>
+        hub.Clients.User(UserIdOf(userId)).NotificationReceived(notification);
+
+    public Task NotificationsChangedAsync(Guid userId, CancellationToken cancellationToken) =>
+        hub.Clients.User(UserIdOf(userId)).NotificationsChanged();
+
+    /// <summary>How the session cookie (and so SignalR) names an account.</summary>
+    private static string UserIdOf(Guid userId) => userId.ToString("D", CultureInfo.InvariantCulture);
 }

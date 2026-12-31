@@ -34,8 +34,17 @@ public static class HomeHubMessages
     /// <summary>No argument: a scene or automation was changed, or a run started or ended: refetch them.</summary>
     public const string AutomationsChanged = "AutomationsChanged";
 
-    /// <summary>Argument: <see cref="Automations.AutomationNotificationDto"/>. Only pages that are open now get it.</summary>
-    public const string AutomationNotified = "AutomationNotified";
+    /// <summary>No argument: the home's mode changed: refetch the home.</summary>
+    public const string HomeChanged = "HomeChanged";
+
+    /// <summary>No argument, only to accounts that may see the change: refetch the people.</summary>
+    public const string PeopleChanged = "PeopleChanged";
+
+    /// <summary>Argument: <see cref="Notifications.NotificationReceivedDto"/>, only to its recipient.</summary>
+    public const string NotificationReceived = "NotificationReceived";
+
+    /// <summary>No argument: the reader's notifications were read or deleted, maybe on another page: refetch them.</summary>
+    public const string NotificationsChanged = "NotificationsChanged";
 }
 
 /// <summary>A new current value of one attribute (hub <c>StateChanged</c>).</summary>

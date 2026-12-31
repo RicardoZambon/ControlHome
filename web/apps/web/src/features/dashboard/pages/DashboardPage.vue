@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Star,
   TriangleAlert,
+  UsersRound,
   WifiOff,
   Zap,
 } from '@lucide/vue'
@@ -28,6 +29,7 @@ import {
   primaryFloor,
 } from '../../../components/floorplan/floors'
 import { planMarkers } from '../../../components/floorplan/placements'
+import ModePicker from '../../../components/home/ModePicker.vue'
 import { statusStyle } from '../../../components/integrations/integrationStatus'
 import { useEndpointSummary } from '../../../composables/useEndpointSummary'
 import { useProblem } from '../../../composables/useProblem'
@@ -305,6 +307,15 @@ function offlineSince(lastSeen: string): { since: string; ago: string } {
       <p v-else-if="home" class="text-muted-foreground">
         {{ t('dashboard.welcome', { home: home.name }) }}
       </p>
+      <div v-if="home" class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
+        <ModePicker />
+        <Button as-child variant="ghost" size="sm">
+          <RouterLink :to="{ name: 'people' }">
+            <UsersRound />
+            {{ t('people.title') }}
+          </RouterLink>
+        </Button>
+      </div>
     </header>
 
     <Alert v-if="loadError && !dashboard" variant="destructive">

@@ -22,8 +22,9 @@ Resume point for whoever (human or agent) continues the work. Updated after ever
 ## In progress (2026-12-27)
 - Milestone 3.1 (automation engine MVP) is built and in review as a draft PR: scenes, automations, loop protection, run
   traces, templates and the form builder. Plan, decisions and known limits: `docs/plans/phase-3-automation.md`.
-  After the merge: tick 3.1 in the roadmap and decide on tag **v0.3**. Next: 3.2 (home modes, presence, notification
-  center).
+  After the merge: tick 3.1 in the roadmap and decide on tag **v0.3**.
+- Milestone 3.2 (home modes, people and presence, notification center) is built on top of 3.1 and in review as a draft
+  PR. Plan, privacy rules and known limits: `docs/plans/phase-3-presence-notifications.md`. Merge 3.1 first.
 - Phase 2 is done and tagged **v0.2.0**. Next: owner review and testing of v0.2.0, then Phase 3 (automation).
 - Owner feedback (2026-11-14): signing in again with an app goes straight to the SmartThings sign-in (no token);
   the wizard says the creator token's 24-hour limit does not apply to the connection, and the personal access token

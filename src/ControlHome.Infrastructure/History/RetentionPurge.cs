@@ -1,6 +1,7 @@
 using System.Data;
 using ControlHome.Application.Abstractions;
 using ControlHome.Domain.History;
+using ControlHome.Domain.Notifications;
 using ControlHome.Infrastructure.Devices;
 using ControlHome.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
@@ -233,6 +234,30 @@ internal sealed class AuditLogPurgeTarget(IDatabaseConnectionProvider connection
             p => p.Add(new SqlParameter("@cutoff", SqlDbType.DateTimeOffset) { Value = cutoff }),
             cancellationToken);
     }
+}
+
+/// <summary>Notifications older than <see cref="Notification.KeptDays"/>, and the oldest beyond <see cref="Notification.MaxPerUser"/>.</summary>
+internal sealed class NotificationPurgeTarget(IDatabaseConnectionProvider connections, RuntimeClock clock, IOptions<HistoryOptions> options)
+    : SqlPurgeTarget(connections, options)
+{
+    private const string DeleteTop = """
+        DELETE TOP (@batch) n
+        FROM (SELECT LastAtUtc, ROW_NUMBER() OVER (PARTITION BY UserId ORDER BY LastAtUtc DESC, Id DESC) AS Nr FROM [ch].[Notification]) AS n
+        WHERE n.LastAtUtc < @cutoff OR n.Nr > @max;
+        """;
+
+    public override string Name => "Notification";
+
+    protected override Task<long> PurgeAsync(SqlConnection connection, RetentionSettings settings, CancellationToken cancellationToken) =>
+        DeleteInBatchesAsync(
+            connection,
+            DeleteTop,
+            p =>
+            {
+                p.Add(HistorySql.Time("@cutoff", clock.Time.GetUtcNow() - TimeSpan.FromDays(Notification.KeptDays)));
+                p.Add(new SqlParameter("@max", SqlDbType.Int) { Value = Notification.MaxPerUser });
+            },
+            cancellationToken);
 }
 
 /// <summary>

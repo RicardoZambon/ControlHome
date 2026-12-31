@@ -1,5 +1,6 @@
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
+using ControlHome.Domain.Homes;
 
 namespace ControlHome.Automation;
 
@@ -7,7 +8,7 @@ namespace ControlHome.Automation;
 public static class ConditionEvaluator
 {
     /// <param name="onlyLive">
-    /// A value counts only when the device confirmed it and can be reached now; otherwise it is unknown. For safety-critical
+    /// A value, or where somebody is, counts only when the device confirmed it and can be reached now; otherwise it is unknown. For safety-critical
     /// commands: "the door is closed" from last week must not open anything.
     /// </param>
     public static ConditionTrace Evaluate(
@@ -67,6 +68,24 @@ public static class ConditionEvaluator
 
             case TimeCondition time:
                 return new ConditionTrace(TimeCondition.Type, InWindow(time, LocalTime.FromUtc(now, zone)));
+            case ModeCondition mode:
+            {
+                var actual = states.Home.Mode;
+                return new ConditionTrace(ModeCondition.Type, actual == mode.Is, Mode: actual);
+            }
+
+            case PresenceCondition presence:
+            {
+                var home = onlyLive ? states.Home.Confirmed() : states.Home;
+                var actual = home.StateOf(presence.PersonId);
+                return new ConditionTrace(
+                    PresenceCondition.Type,
+                    actual == PresenceState.Unknown ? null : actual == presence.Is,
+                    Presence: actual,
+                    PersonId: presence.PersonId,
+                    People: home.Counted(presence.PersonId));
+            }
+
             default:
                 return new ConditionTrace("unknown", null);
         }

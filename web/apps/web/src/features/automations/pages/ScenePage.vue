@@ -31,6 +31,7 @@ import FormAlert from '../../../components/FormAlert.vue'
 import PageHeader from '../../../components/PageHeader.vue'
 import { usePageTrail } from '../../../composables/usePageTrail'
 import { useProblem } from '../../../composables/useProblem'
+import { useStepUp } from '../../../composables/useStepUp'
 import { fieldErrorsOf, unwrap } from '../../../lib/problem'
 import {
   MAX_ACTIONS,
@@ -48,7 +49,6 @@ import EntryCard from '../components/EntryCard.vue'
 import LeaveGuard from '../components/LeaveGuard.vue'
 import SafetyNotice from '../components/SafetyNotice.vue'
 import { provideAutomationContext } from '../context'
-import { useStepUp } from '../useAutomationHome'
 
 /** A scene: a name and the commands it sends together. */
 const { t } = useI18n()

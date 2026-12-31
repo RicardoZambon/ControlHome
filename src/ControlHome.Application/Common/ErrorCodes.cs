@@ -197,6 +197,33 @@ public static class ErrorCodes
     /// <summary>It holds a safety-critical command, but nobody allowed those.</summary>
     public const string AutomationsSafetyPermissionRequired = "automations.safety_permission_required";
 
+    /// <summary>The value belongs to a person's device, which nobody sees: use the person instead.</summary>
+    public const string AutomationsPersonDevice = "automations.person_device";
+
+    /// <summary>The person does not share where they are.</summary>
+    public const string AutomationsPersonNotShared = "automations.person_not_shared";
+
+    /// <summary>A change of the mode never starts a safety-critical command.</summary>
+    public const string AutomationsNotProven = "automations.not_proven";
+    public const string AutomationsModeNotSafetyCritical = "automations.mode_not_safety_critical";
+
+    /// <summary>With a safety-critical command, presence must name the person: anybody may join the household.</summary>
+    public const string AutomationsPersonRequired = "automations.person_required";
+
+    // People and notifications
+    public const string PeopleNotFound = "people.not_found";
+
+    /// <summary>Only the person themself switches tracking or sharing on, or says where they are.</summary>
+    public const string PeopleOnlyThePerson = "people.only_the_person";
+    public const string PeopleAccountInUse = "people.account_in_use";
+    public const string PeopleDeviceNotUsable = "people.device_not_usable";
+    public const string PeopleDeviceInUse = "people.device_in_use";
+
+    /// <summary>A device that belongs to a person is not replaced: its history would show where they were.</summary>
+    public const string PeopleDeviceNotReplaceable = "people.device_not_replaceable";
+    public const string PeopleTooManyDevices = "people.too_many_devices";
+    public const string NotificationsNotFound = "notifications.not_found";
+
     /// <summary>In runs: written by the engine.</summary>
     public const string AutomationsLoopDetected = AutomationCodes.LoopDetected;
     public const string AutomationsTooManyRuns = AutomationCodes.TooManyRuns;

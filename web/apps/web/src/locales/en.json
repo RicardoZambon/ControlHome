@@ -780,11 +780,28 @@
       "safety_permission_required": "It uses a safety-critical action that an admin has to allow first.",
       "loop_detected": "It was stopped because automations kept starting each other.",
       "too_many_runs": "It ran more than 30 times in a minute.",
-      "step_failed": "This step failed unexpectedly."
+      "step_failed": "This step failed unexpectedly.",
+      "person_device": "This device belongs to a person, so its values are hidden. Use the person instead.",
+      "person_not_shared": "This person doesn't share where they are.",
+      "not_proven": "An admin allowed this, but it started from the home mode, from presence set by hand, from a person whose phone is silent, or from a wait that began before the app restarted or this automation changed. Nothing is unlocked or opened that way.",
+      "mode_not_safety_critical": "The home mode never helps to unlock or open anything. Use something else or remove the critical action.",
+      "person_required": "With an action that unlocks or opens something, choose a person. The household can change without you."
     },
     "scenes": {
       "not_found": "This scene doesn't exist any more.",
       "in_use": "An automation uses this scene. Remove it there first."
+    },
+    "people": {
+      "not_found": "This person is no longer here.",
+      "only_the_person": "Only the person can decide this. They can do it on the People page.",
+      "account_in_use": "This account already belongs to a person.",
+      "device_not_usable": "This device can't tell whether somebody is home.",
+      "device_in_use": "This device already belongs to another person.",
+      "too_many_devices": "That's more devices than a person can have.",
+      "device_not_replaceable": "This device belongs to a person, so it cannot be replaced. The person unlinks it first."
+    },
+    "notifications": {
+      "not_found": "This notification is already gone."
     }
   },
   "integrationStatus": {
@@ -831,5 +848,12 @@
     "since": "{state} since {time}",
     "throughout": "{state} the whole time",
     "energyTotal": "{amount} in {range}"
+  },
+  "homeMode": {
+    "label": "Home mode",
+    "home": "Home",
+    "away": "Away",
+    "night": "Night",
+    "vacation": "Vacation"
   }
 }

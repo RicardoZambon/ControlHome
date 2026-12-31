@@ -3,6 +3,8 @@ using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Auth;
 using ControlHome.Application.Common;
+using ControlHome.Application.People;
+using ControlHome.Application.Realtime;
 using ControlHome.Application.Identity;
 using ControlHome.Application.Security;
 using ControlHome.Domain.Security;
@@ -28,6 +30,8 @@ public sealed class UserAdminService(
     ICurrentActor actor,
     SafetyGrantStore grants,
     IUserSessionRevoker sessions,
+    IHomeRuntime home,
+    IRealtimePublisher publisher,
     TimeProvider timeProvider)
 {
     public const string LockName = "ControlHome.Users";
@@ -374,6 +378,8 @@ public sealed class UserAdminService(
 
         grants.Forget(id);
         await sessions.RevokeAsync(id, CancellationToken.None);
+        await home.ReloadAsync(); // Their person went with the account.
+        await publisher.DevicesChangedAsync(CancellationToken.None);
         return Result.Success();
     }
 

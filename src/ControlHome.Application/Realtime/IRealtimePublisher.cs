@@ -1,4 +1,4 @@
-using ControlHome.Application.Automations;
+using ControlHome.Application.Notifications;
 using ControlHome.Application.Runtime;
 
 namespace ControlHome.Application.Realtime;
@@ -23,7 +23,17 @@ public interface IRealtimePublisher
 
     Task AutomationsChangedAsync(CancellationToken cancellationToken);
 
-    Task AutomationNotifiedAsync(AutomationNotificationDto notification, CancellationToken cancellationToken);
+    /// <summary>Only to these accounts: about runs that not everybody may see.</summary>
+    Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken);
+
+    Task HomeChangedAsync(CancellationToken cancellationToken);
+
+    /// <summary>Only to these accounts: the message alone tells that somebody moved.</summary>
+    Task PeopleChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken);
+
+    Task NotificationReceivedAsync(Guid userId, NotificationReceivedDto notification, CancellationToken cancellationToken);
+
+    Task NotificationsChangedAsync(Guid userId, CancellationToken cancellationToken);
 }
 
 /// <summary>Publishes nothing (hosts without a hub: tools, tests).</summary>
@@ -45,5 +55,13 @@ public sealed class NullRealtimePublisher : IRealtimePublisher
 
     public Task AutomationsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task AutomationNotifiedAsync(AutomationNotificationDto notification, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task AutomationsChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task HomeChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task PeopleChangedAsync(IReadOnlyList<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task NotificationReceivedAsync(Guid userId, NotificationReceivedDto notification, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task NotificationsChangedAsync(Guid userId, CancellationToken cancellationToken) => Task.CompletedTask;
 }

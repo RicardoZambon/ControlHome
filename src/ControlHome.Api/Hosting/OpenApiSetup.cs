@@ -23,7 +23,7 @@ public static class OpenApiSetup
         typeof(IntegrationStatusChangedDto),
         typeof(CommandStatusDto),
         typeof(SystemStatusDto),
-        typeof(Application.Automations.AutomationNotificationDto),
+        typeof(Application.Notifications.NotificationReceivedDto),
     ];
 
     public static IServiceCollection AddControlHomeOpenApi(this IServiceCollection services)

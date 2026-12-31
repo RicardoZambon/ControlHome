@@ -26,7 +26,7 @@ import {
   Switch,
   toast,
 } from '@controlhome/ui'
-import { DoorOpen, Play, RefreshCw, Save, Sunset, Trash, WashingMachine } from '@lucide/vue'
+import { DoorOpen, House, LogOut, Play, RefreshCw, Save, Sunset, Trash, WashingMachine } from '@lucide/vue'
 import { computed, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -34,6 +34,7 @@ import FormAlert from '../../../components/FormAlert.vue'
 import PageHeader from '../../../components/PageHeader.vue'
 import { usePageTrail } from '../../../composables/usePageTrail'
 import { useProblem } from '../../../composables/useProblem'
+import { useStepUp } from '../../../composables/useStepUp'
 import { formatDateTime } from '../../../lib/format'
 import { fieldErrorsOf, unwrap } from '../../../lib/problem'
 import { useSessionStore } from '../../../stores/session'
@@ -68,7 +69,7 @@ import TriggerFields from '../components/TriggerFields.vue'
 import { provideAutomationContext } from '../context'
 import { ACTION_ICONS, CONDITION_ICONS, TRIGGER_ICONS } from '../icons'
 import { TEMPLATES, draftFromTemplate, isTemplate, type TemplateId } from '../templates'
-import { onAutomationsChanged, useStepUp } from '../useAutomationHome'
+import { onAutomationsChanged } from '../useAutomationHome'
 
 /**
  * One automation: what starts it, what must be true, what it does, and its latest runs. Admins edit it here; everyone else
@@ -160,6 +161,8 @@ const TEMPLATE_ICONS = {
   'sunset-lights': Sunset,
   'washer-finished': WashingMachine,
   'door-left-open': DoorOpen,
+  'everybody-left': LogOut,
+  'somebody-home': House,
 } as const
 const template = ref<TemplateId | null>(null)
 
@@ -174,21 +177,21 @@ function useTemplate(chosen: TemplateId | null): void {
 
 // --- Entries -------------------------------------------------------------------------------------------------------------
 const triggerOptions = computed(() =>
-  (['sun', 'time', 'state', 'threshold'] as const).map((value) => ({
+  (['sun', 'time', 'state', 'threshold', 'presence', 'mode'] as const).map((value) => ({
     value,
     label: t(`automations.triggers.${value}`),
     icon: TRIGGER_ICONS[value],
   })),
 )
 const conditionOptions = computed(() =>
-  (['state', 'threshold', 'time'] as const).map((value) => ({
+  (['state', 'threshold', 'time', 'presence', 'mode'] as const).map((value) => ({
     value,
     label: t(`automations.conditions.${value}`),
     icon: CONDITION_ICONS[value]!,
   })),
 )
 const actionOptions = computed(() =>
-  (['command', 'scene', 'delay', 'notify'] as const).map((value) => ({
+  (['command', 'scene', 'mode', 'delay', 'notify'] as const).map((value) => ({
     value,
     label: t(`automations.steps.${value}`),
     icon: ACTION_ICONS[value],

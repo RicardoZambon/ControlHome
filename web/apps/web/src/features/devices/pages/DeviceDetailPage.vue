@@ -414,7 +414,15 @@ const info = computed(() => {
       </header>
 
       <p
-        v-if="availability === 'Offline'"
+        v-if="device.belongsToPerson"
+        class="mb-8 rounded-xl border bg-card px-4 py-3 text-sm"
+        role="status"
+        data-slot="person-notice"
+      >
+        {{ t('devices.detail.belongsToPerson') }}
+      </p>
+      <p
+        v-else-if="availability === 'Offline'"
         class="mb-8 rounded-xl border-2 border-dashed border-state-offline/70 bg-state-offline/10 px-4 py-3 text-sm"
         role="status"
       >

@@ -217,6 +217,46 @@ export async function reportAvailability(
   expect(response.status(), `POST availability ${availability}: ${await response.text()}`).toBe(204)
 }
 
+/** `POST /api/_test/devices/{attributeId}/state`: a value goes through the state pipeline as if the device reported it. */
+export async function injectState(
+  request: APIRequestContext,
+  device: SimulatedDevice,
+  capabilityId: string,
+  key: string,
+  value: { kind: 'bool' | 'string'; b?: boolean; s?: string },
+): Promise<void> {
+  const response = await request.post(
+    `/api/_test/devices/${attributeIdOf(device, capabilityId, key)}/state`,
+    {
+      headers: mutationHeaders(),
+      data: { value: { b: null, n: null, s: null, j: null, ...value } },
+    },
+  )
+  expect(response.status(), await response.text()).toBe(204)
+}
+
+/** Adds the Simulated connector's two phones, which say whether they are at home. */
+export async function createSimulatedPhones(request: APIRequestContext): Promise<SimulatedDevice[]> {
+  const response = await request.post('/api/integrations', {
+    headers: mutationHeaders(),
+    data: { connectorKey: 'simulated', name: 'Simulated phones', config: { preset: 'phones' } },
+  })
+  expect(response.status(), await response.text()).toBe(201)
+  let phones: SimulatedDevice[] = []
+  await expect
+    .poll(
+      async () => {
+        phones = (await listDevices(request))
+          .filter((device) => device.name.startsWith('Phone '))
+          .sort((a, b) => a.name.localeCompare(b.name))
+        return phones.length
+      },
+      { message: 'the simulated phones to appear', timeout: 30_000 },
+    )
+    .toBe(2)
+  return phones
+}
+
 /**
  * `POST /api/_test/clock`: moves the server's runtime clock forward (connector ticks, history rollups, automations).
  * Returns the time it shows then.

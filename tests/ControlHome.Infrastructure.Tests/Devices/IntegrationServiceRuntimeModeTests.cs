@@ -4,6 +4,7 @@ using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
 using ControlHome.Application.Homes;
 using ControlHome.Application.Integrations;
+using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Application.Security;
@@ -86,7 +87,8 @@ public sealed class IntegrationServiceRuntimeModeTests
             new SafetyGrantStore(TimeProvider.System),
             Substitute.For<IRealtimePublisher>(),
             Substitute.For<IAuditLog>(),
-            ControlHome.Application.Automations.NoAutomationRuntime.Instance);
+            ControlHome.Application.Automations.NoAutomationRuntime.Instance,
+            NoHomeRuntime.Instance);
 
         // The active process keeps the devices in memory: a standby deleting one and moving its attributes would leave it
         // writing to attributes that no longer exist.
@@ -120,6 +122,7 @@ public sealed class IntegrationServiceRuntimeModeTests
             new ConnectorCatalog([]),
             Substitute.For<IIntegrationSecretProtector>(),
             runtime,
+            NoHomeRuntime.Instance,
             status,
             new DeviceQueryService(db, Substitute.For<IAttributeStateReader>(), NoLiveDeviceStatus.Instance),
             Substitute.For<IRealtimePublisher>(),

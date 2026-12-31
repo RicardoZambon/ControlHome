@@ -28,8 +28,23 @@ public static class HomeEndpoints
             .WithValidation<UpdateHomeRequest>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapPut("/mode", SetModeAsync)
+            .WithName("setHomeMode")
+            .WithSummary("Sets the home's mode.")
+            .RequireAuthorization(AuthorizationPolicies.Member)
+            .WithValidation<SetHomeModeRequest>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
         return app;
     }
+
+    private static async Task<Results<Ok<HomeDto>, ProblemHttpResult>> SetModeAsync(
+        SetHomeModeRequest request,
+        HomeService homes,
+        CancellationToken cancellationToken) =>
+        (await homes.SetModeAsync(request.Mode, null, cancellationToken)).ToHttpResult();
 
     private static async Task<Results<Ok<HomeDto>, ProblemHttpResult>> GetAsync(HomeService homes, CancellationToken cancellationToken) =>
         (await homes.GetAsync(cancellationToken)).ToHttpResult();

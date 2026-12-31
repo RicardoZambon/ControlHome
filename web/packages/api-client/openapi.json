@@ -1122,6 +1122,97 @@
         }
       }
     },
+    "/api/home/mode": {
+      "put": {
+        "tags": [
+          "Home"
+        ],
+        "summary": "Sets the home's mode.",
+        "operationId": "setHomeMode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetHomeModeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audit": {
       "get": {
         "tags": [
@@ -5490,6 +5581,7 @@
           "Automations"
         ],
         "summary": "The latest runs with their traces, newest first.",
+        "description": "A run that looked at people is listed only for Admins and Members, and only while all of them share where they are.",
         "operationId": "listAutomationRuns",
         "parameters": [
           {
@@ -5542,6 +5634,814 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people": {
+      "get": {
+        "tags": [
+          "People"
+        ],
+        "summary": "The people the reader may see, by name.",
+        "description": "Admins get everybody (without the state of a private person), Members who shares it and themselves, Viewers themselves.",
+        "operationId": "listPeople",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PersonDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Adds a person. They are not tracked and not shared.",
+        "description": "400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked. Only the person takes a device away from somebody with an account: 403 people.only_the_person.",
+        "operationId": "createPerson",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePersonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{id}": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Changes a person's name, devices and waiting time.",
+        "description": "400 validation.failed with people.* codes. When an automation with an approved safety-critical command uses presence, other devices need the Admin's step-up: 403 safety.step_up_required, 423 safety.locked. Only the person takes a device away from somebody with an account: 403 people.only_the_person.",
+        "operationId": "updatePerson",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePersonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Removes a person. Their account stays.",
+        "description": "Somebody with an account gives their devices free first: 403 people.only_the_person.",
+        "operationId": "deletePerson",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{id}/sharing": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Whether the person's devices count, and whether the household sees where they are.",
+        "description": "The person decides. An Admin may switch both off, never on: 403 people.only_the_person.",
+        "operationId": "setPersonSharing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPersonSharingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{id}/devices": {
+      "delete": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Gives the person's devices free: they show their values again.",
+        "description": "Only the person, or an Admin for somebody without an account: 403 people.only_the_person.",
+        "operationId": "releasePersonDevices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{id}/state": {
+      "put": {
+        "tags": [
+          "People"
+        ],
+        "summary": "Says by hand whether the person is at home.",
+        "description": "Only the person, or an Admin for somebody without an account: 403 people.only_the_person.",
+        "operationId": "setPersonState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPersonStateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "The reader's notifications, newest first.",
+        "operationId": "listNotifications",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Marks the given notifications as read.",
+        "operationId": "readNotifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadNotificationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/{id}": {
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Deletes one notification of the reader.",
+        "operationId": "deleteNotification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/delete": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Deletes those of the given notifications that were read.",
+        "operationId": "deleteReadNotifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteNotificationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -5810,6 +6710,9 @@
           },
           {
             "$ref": "#/components/schemas/AutomationActionNotifyAction"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationActionModeAction"
           }
         ],
         "description": "A step of an automation (JSON discriminator `type`).",
@@ -5819,7 +6722,8 @@
             "command": "#/components/schemas/AutomationActionCommandAction",
             "scene": "#/components/schemas/AutomationActionSceneAction",
             "delay": "#/components/schemas/AutomationActionDelayAction",
-            "notify": "#/components/schemas/AutomationActionNotifyAction"
+            "notify": "#/components/schemas/AutomationActionNotifyAction",
+            "mode": "#/components/schemas/AutomationActionModeAction"
           }
         }
       },
@@ -5876,6 +6780,27 @@
         },
         "description": "Waits."
       },
+      "AutomationActionModeAction": {
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "mode"
+            ],
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/HomeMode"
+          },
+          "continueOnError": {
+            "type": "boolean",
+            "description": "Go on with the next step when this one fails (otherwise the run ends as failed)."
+          }
+        },
+        "description": "Sets the home mode."
+      },
       "AutomationActionNotifyAction": {
         "required": [
           "message"
@@ -5895,7 +6820,7 @@
             "description": "Go on with the next step when this one fails (otherwise the run ends as failed)."
           }
         },
-        "description": "Shows a message on every open ControlHome page and keeps it in the run's trace."
+        "description": "Puts a message into the notification center of everybody. When the run looked at people, only of those who may see where\nall of them are."
       },
       "AutomationActionSceneAction": {
         "required": [
@@ -5942,6 +6867,12 @@
           },
           {
             "$ref": "#/components/schemas/AutomationConditionTimeCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationConditionModeCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationConditionPresenceCondition"
           }
         ],
         "description": "A condition tree (JSON discriminator `type`).",
@@ -5953,7 +6884,9 @@
             "not": "#/components/schemas/AutomationConditionNotCondition",
             "state": "#/components/schemas/AutomationConditionStateCondition",
             "threshold": "#/components/schemas/AutomationConditionThresholdCondition",
-            "time": "#/components/schemas/AutomationConditionTimeCondition"
+            "time": "#/components/schemas/AutomationConditionTimeCondition",
+            "mode": "#/components/schemas/AutomationConditionModeCondition",
+            "presence": "#/components/schemas/AutomationConditionPresenceCondition"
           }
         }
       },
@@ -5997,6 +6930,23 @@
         },
         "description": "At least one condition is met."
       },
+      "AutomationConditionModeCondition": {
+        "required": [
+          "is"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "mode"
+            ],
+            "type": "string"
+          },
+          "is": {
+            "$ref": "#/components/schemas/HomeMode"
+          }
+        },
+        "description": "The home is in this mode."
+      },
       "AutomationConditionNotCondition": {
         "required": [
           "condition"
@@ -6013,6 +6963,30 @@
           }
         },
         "description": "The condition is not met (an unknown value stays unknown, so it does not count)."
+      },
+      "AutomationConditionPresenceCondition": {
+        "required": [
+          "is"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "presence"
+            ],
+            "type": "string"
+          },
+          "is": {
+            "$ref": "#/components/schemas/PresenceState"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "A person is at home or away. Without a person: anybody is at home, or everybody is away. Only people who share where they\nare count; an unknown state stays unknown."
       },
       "AutomationConditionStateCondition": {
         "required": [
@@ -6238,44 +7212,6 @@
         },
         "description": "An automation."
       },
-      "AutomationNotificationDto": {
-        "required": [
-          "automationId",
-          "automationName",
-          "message",
-          "code",
-          "sentAtUtc"
-        ],
-        "type": "object",
-        "properties": {
-          "automationId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "automationName": {
-            "type": "string"
-          },
-          "message": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "What the automation says; `null` for a message of the app itself (Code)."
-          },
-          "code": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "An error code, e.g. when loop protection switched the automation off."
-          },
-          "sentAtUtc": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "description": "A message from an automation, shown on every open page (hub `AutomationNotified`)."
-      },
       "AutomationProblemDto": {
         "required": [
           "path",
@@ -6403,6 +7339,12 @@
           },
           {
             "$ref": "#/components/schemas/AutomationTriggerThresholdTrigger"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationTriggerModeTrigger"
+          },
+          {
+            "$ref": "#/components/schemas/AutomationTriggerPresenceTrigger"
           }
         ],
         "description": "What starts an automation (JSON discriminator `type`).",
@@ -6412,9 +7354,57 @@
             "time": "#/components/schemas/AutomationTriggerTimeTrigger",
             "sun": "#/components/schemas/AutomationTriggerSunTrigger",
             "state": "#/components/schemas/AutomationTriggerStateTrigger",
-            "threshold": "#/components/schemas/AutomationTriggerThresholdTrigger"
+            "threshold": "#/components/schemas/AutomationTriggerThresholdTrigger",
+            "mode": "#/components/schemas/AutomationTriggerModeTrigger",
+            "presence": "#/components/schemas/AutomationTriggerPresenceTrigger"
           }
         }
+      },
+      "AutomationTriggerModeTrigger": {
+        "properties": {
+          "type": {
+            "enum": [
+              "mode"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Only to this mode; `null` means any change.",
+                "$ref": "#/components/schemas/HomeMode"
+              }
+            ]
+          }
+        },
+        "description": "The home mode changes. Every Member may set the mode, so a run started this way never sends a safety-critical command."
+      },
+      "AutomationTriggerPresenceTrigger": {
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "presence"
+            ],
+            "type": "string"
+          },
+          "event": {
+            "$ref": "#/components/schemas/PresenceEvent"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "Somebody comes home or goes. Without a person it means the household: the first one who arrives, or the last one who\nleaves. Only people who share where they are count."
       },
       "AutomationTriggerStateTrigger": {
         "required": [
@@ -6960,6 +7950,47 @@
             "items": {
               "$ref": "#/components/schemas/ConditionTrace"
             }
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The mode it was checked against, for mode conditions.",
+                "$ref": "#/components/schemas/HomeMode"
+              }
+            ]
+          },
+          "presence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The state it was checked against, for presence conditions.",
+                "$ref": "#/components/schemas/PresenceState"
+              }
+            ]
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who, or `null` for the household.",
+            "format": "uuid"
+          },
+          "people": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Everybody whose state counted, for a presence condition."
           }
         },
         "description": "The outcome of a condition."
@@ -7132,6 +8163,41 @@
           }
         },
         "description": "Creates an integration from a connector's config fields (`POST /api/integrations`; no setup flow in 1.2)."
+      },
+      "CreatePersonRequest": {
+        "required": [
+          "name",
+          "userId",
+          "endpointIds",
+          "awayAfterMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their account, chosen once. Without one the Admins manage them.",
+            "format": "uuid"
+          },
+          "endpointIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Endpoints with the presence capability."
+          },
+          "awayAfterMinutes": {
+            "type": "integer",
+            "description": "How long all devices must report \"not present\" before they are away.",
+            "format": "int32"
+          }
+        }
       },
       "CreateUserRequest": {
         "required": [
@@ -7438,6 +8504,22 @@
         },
         "description": "Pre-database setup: the SQL Server connection to test and save. Accepted only while no connection is configured.\nThe connection always uses TLS (`Encrypt=True`); TrustServerCertificate accepts the server's\nown (usually self-signed) certificate."
       },
+      "DeleteNotificationsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ones the page showed as read."
+          }
+        }
+      },
       "DeviceChildDto": {
         "required": [
           "id",
@@ -7591,6 +8673,11 @@
               "format": "uuid"
             },
             "description": "Devices of other integrations with the same MAC address or serial number."
+          },
+          "belongsToPerson": {
+            "type": "boolean",
+            "description": "It shows where a person is, so it has no values and no availability for anybody.",
+            "default": false
           }
         },
         "description": "A device with its vendor details (`GET /api/devices/{id}`)."
@@ -7679,6 +8766,11 @@
               "format": "uuid"
             },
             "description": "Devices of other integrations with the same MAC address or serial number: most likely the same hardware reached twice\n(remove one, or move this one's settings and history with `POST /api/devices/{id}/replace`). Empty when none."
+          },
+          "belongsToPerson": {
+            "type": "boolean",
+            "description": "It shows where a person is, so it has no values and no availability for anybody.",
+            "default": false
           }
         },
         "description": "A device in the device list, with its endpoints, capabilities, attribute ids and current values."
@@ -8305,7 +9397,8 @@
           "currency",
           "pricePerKwh",
           "setupCompletedAtUtc",
-          "createdAtUtc"
+          "createdAtUtc",
+          "mode"
         ],
         "type": "object",
         "properties": {
@@ -8360,6 +9453,9 @@
           "createdAtUtc": {
             "type": "string",
             "format": "date-time"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/HomeMode"
           }
         },
         "description": "The home's settings."
@@ -8415,6 +9511,15 @@
           }
         },
         "description": "The home's basic settings."
+      },
+      "HomeMode": {
+        "enum": [
+          "home",
+          "away",
+          "night",
+          "vacation"
+        ],
+        "description": "What the home is set to. People or automations change it; presence alone never does."
       },
       "HttpValidationProblemDetails": {
         "required": [
@@ -8632,6 +9737,91 @@
         },
         "description": "The signed-in user."
       },
+      "NotificationDto": {
+        "required": [
+          "id",
+          "automationId",
+          "title",
+          "message",
+          "code",
+          "createdAtUtc",
+          "lastAtUtc",
+          "count",
+          "readAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "automationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The automation that sent it, if any (it may be gone).",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The automation's or the person's name."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What an automation says; `null` for a message of the app itself (Code)."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the app wrote it: an error code or a NotificationCodes value."
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastAtUtc": {
+            "type": "string",
+            "description": "When it came last.",
+            "format": "date-time"
+          },
+          "count": {
+            "type": "integer",
+            "description": "How often it came while it was unread.",
+            "format": "int32"
+          },
+          "readAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "A message for the reader."
+      },
+      "NotificationReceivedDto": {
+        "required": [
+          "notification",
+          "quiet"
+        ],
+        "type": "object",
+        "properties": {
+          "notification": {
+            "$ref": "#/components/schemas/NotificationDto"
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "The same one came a moment ago: do not pop it up again."
+          }
+        },
+        "description": "A notification that just came (hub `NotificationReceived`, only for its recipient)."
+      },
       "PagedResultOfAuditEntryDto": {
         "required": [
           "items",
@@ -8654,6 +9844,98 @@
           }
         },
         "description": "A page of items; pass NextCursor back as `cursor` to get the next page (null = last page)."
+      },
+      "PersonDto": {
+        "required": [
+          "id",
+          "name",
+          "userId",
+          "isMe",
+          "canDecide",
+          "tracked",
+          "shared",
+          "state",
+          "setByHand",
+          "unconfirmed",
+          "stateSinceUtc",
+          "awayAfterMinutes",
+          "endpointIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "isMe": {
+            "type": "boolean",
+            "description": "The reader's own card."
+          },
+          "canDecide": {
+            "type": "boolean",
+            "description": "The reader may switch tracking and sharing on, and set the state by hand."
+          },
+          "tracked": {
+            "type": "boolean",
+            "description": "Their devices count."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Admins, Members and automations see where they are."
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Where they are; `null` when the reader may not see it.",
+                "$ref": "#/components/schemas/PresenceState"
+              }
+            ]
+          },
+          "setByHand": {
+            "type": "boolean",
+            "description": "The state was chosen on a page."
+          },
+          "unconfirmed": {
+            "type": "boolean",
+            "description": "Their devices are silent, so the state may be old."
+          },
+          "stateSinceUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "awayAfterMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "endpointIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Their devices; `null` when the reader may not see them."
+          }
+        },
+        "description": "Somebody who lives here, as the reader may see them."
       },
       "PlacementDto": {
         "required": [
@@ -8771,6 +10053,20 @@
         },
         "description": "A point on a floor plan in centimetres (origin: the floor's top-left corner; y grows downwards)."
       },
+      "PresenceEvent": {
+        "enum": [
+          "arrives",
+          "leaves"
+        ]
+      },
+      "PresenceState": {
+        "enum": [
+          "unknown",
+          "home",
+          "away"
+        ],
+        "description": "Whether somebody is at home."
+      },
       "ProblemDetails": {
         "required": [
           "code"
@@ -8815,6 +10111,22 @@
           "traceId": {
             "type": "string",
             "description": "Correlates the response with the server log."
+          }
+        }
+      },
+      "ReadNotificationsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ones the page showed."
           }
         }
       },
@@ -9376,6 +10688,44 @@
         },
         "description": "Adds an endpoint to (or removes it from) the dashboard's favorites (`PUT /api/endpoints/{id}/favorite`, Member)."
       },
+      "SetHomeModeRequest": {
+        "required": [
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/HomeMode"
+          }
+        }
+      },
+      "SetPersonSharingRequest": {
+        "required": [
+          "tracked",
+          "shared"
+        ],
+        "type": "object",
+        "properties": {
+          "tracked": {
+            "type": "boolean"
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetPersonStateRequest": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "`home` or `away`.",
+            "$ref": "#/components/schemas/PresenceState"
+          }
+        }
+      },
       "SetPinRequest": {
         "required": [
           "currentPin",
@@ -9597,6 +10947,16 @@
               "null",
               "string"
             ]
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HomeMode"
+              }
+            ]
           }
         },
         "description": "The outcome of one step."
@@ -9733,6 +11093,52 @@
               "string"
             ],
             "description": "The user name, for a manual run."
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The new mode, for a mode trigger.",
+                "$ref": "#/components/schemas/HomeMode"
+              }
+            ]
+          },
+          "event": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What happened, for a presence trigger.",
+                "$ref": "#/components/schemas/PresenceEvent"
+              }
+            ]
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who, or `null` for the household.",
+            "format": "uuid"
+          },
+          "byHand": {
+            "type": "boolean",
+            "description": "Somebody chose the state on a page, so the run may not send safety-critical commands.",
+            "default": false
+          },
+          "people": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Everybody whose state counted, for a presence trigger."
           }
         },
         "description": "What started the run."
@@ -9918,6 +11324,30 @@
           }
         },
         "description": "Renames an integration and enables or disables it (`PUT /api/integrations/{id}`, Admin)."
+      },
+      "UpdatePersonRequest": {
+        "required": [
+          "name",
+          "endpointIds",
+          "awayAfterMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "endpointIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "awayAfterMinutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "UpdateProfileRequest": {
         "required": [
@@ -10290,6 +11720,12 @@
     },
     {
       "name": "Automations"
+    },
+    {
+      "name": "People"
+    },
+    {
+      "name": "Notifications"
     }
   ]
 }

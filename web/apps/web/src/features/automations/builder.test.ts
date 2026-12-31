@@ -1,6 +1,7 @@
 import type { AutomationDefinition, AutomationDto, SceneDto } from '@controlhome/api-client'
 import { describe, expect, it } from 'vitest'
 import { CATALOGUE, basicHome, bool, str } from '../../test/devices'
+import { person } from '../../test/people'
 import {
   draftErrors,
   draftIsCritical,
@@ -26,6 +27,7 @@ const facts = (extra: Partial<HomeFacts> = {}): HomeFacts => ({
   ),
   definitionOf: (capability) => CATALOGUE.find((entry) => entry.id === capability.capabilityId),
   scenes: new Map(),
+  people: new Map(),
   hasLocation: true,
   ...extra,
 })
@@ -111,6 +113,76 @@ describe('definition ↔ draft', () => {
     const draft = toDraft(loaded)
     Object.assign(draft.actions[0]!.value, { command: 'turnOff' })
     expect(loaded.definition.actions[0]).toEqual(lightOn)
+  })
+})
+
+describe('people and modes', () => {
+  const people = new Map([
+    ['p1', person('p1', 'Ana')],
+    ['p2', person('p2', 'Bia', false)],
+  ])
+  const arrives = (personId: string | null) =>
+    valid({ triggers: [item({ type: 'presence', event: 'arrives', personId })] })
+
+  it('needs a person who shares where they are, or the household', () => {
+    expect(draftErrors(facts({ people }), arrives(null))).toEqual({})
+    expect(draftErrors(facts({ people }), arrives('p1'))).toEqual({})
+    expect(draftErrors(facts({ people }), arrives('p2'))).toEqual({
+      'triggers[0]': ['automations.person_not_shared'],
+    })
+    expect(draftErrors(facts({ people }), arrives('gone'))).toEqual({
+      'triggers[0]': ['automations.reference_missing'],
+    })
+    const condition = { type: 'presence', is: 'home', personId: 'p2' } as const
+    expect(
+      draftErrors(facts({ people }), valid({ conditions: [item({ negate: false, condition })] })),
+    ).toEqual({ 'conditions[0]': ['automations.person_not_shared'] })
+  })
+
+  it('never lets the mode start a safety-critical command, also when it is allowed', () => {
+    const unlock = {
+      ...lightOn,
+      endpointId: 'e-lock',
+      capabilityId: 'lock',
+      command: 'unlock',
+    }
+    const draft = valid({
+      triggers: [item(newTrigger('sun')), item(newTrigger('mode'))],
+      actions: [item(unlock)],
+      allowSafetyCritical: true,
+    })
+    expect(draftErrors(facts(), draft)).toEqual({ 'triggers[1]': ['automations.mode_not_safety_critical'] })
+
+    // The household may grow, so the person must be named; the mode does not count as a condition either.
+    const household = valid({
+      triggers: [item({ type: 'presence', event: 'arrives', personId: null })],
+      conditions: [
+        item({ negate: false, condition: { type: 'mode', is: 'home' } }),
+        item({ negate: false, condition: { type: 'presence', is: 'home', personId: null } }),
+      ],
+      actions: [item(unlock)],
+      allowSafetyCritical: true,
+    })
+    expect(draftErrors(facts(), household)).toEqual({
+      'triggers[0]': ['automations.person_required'],
+      'conditions[0]': ['automations.mode_not_safety_critical'],
+      'conditions[1]': ['automations.person_required'],
+    })
+  })
+
+  it("does not use the hidden values of a person's device", () => {
+    const home = facts()
+    const { device, endpoint } = home.endpoints.get('e-contact')!
+    const endpoints = new Map([['e-contact', { device: { ...device, belongsToPerson: true }, endpoint }]])
+    expect(
+      draftErrors(
+        facts({ endpoints }),
+        valid({
+          conditions: [item({ negate: false, condition: { ...doorOpen } })],
+          actions: [item(newAction('mode'))],
+        }),
+      ),
+    ).toEqual({ 'conditions[0]': ['automations.person_device'] })
   })
 })
 
@@ -202,7 +274,7 @@ describe('checks before saving', () => {
     ],
     [
       'a value from another device',
-      valid({ triggers: [item({ ...newTrigger('state'), ...doorOpenRef, to: str('ajar') })] }),
+      valid({ triggers: [item({ type: 'state' as const, ...doorOpenRef, to: str('ajar') })] }),
       'triggers[0]',
       'invalid_value',
     ],

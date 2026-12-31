@@ -3,6 +3,9 @@ import type {
   AutomationCondition,
   AutomationTrigger,
   ConditionTrace,
+  HomeMode,
+  PresenceEvent,
+  PresenceState,
   SceneCommand,
   StateValue,
   StepTrace,
@@ -91,6 +94,24 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
     return '…'
   }
 
+  const mode = (value: HomeMode) => t(`homeMode.${value}`)
+
+  /** "Ana arrives", "The last person leaves". */
+  function movement(event: PresenceEvent, personId: string | null | undefined): string {
+    return personId
+      ? t(`automations.text.presence.${event}`, { name: person(personId) })
+      : t(`automations.text.household.${event}`)
+  }
+
+  /** "Ana is at home", "Everybody is away". */
+  function presence(state: PresenceState, personId: string | null | undefined): string {
+    const where = state === 'unknown' ? 'unknown' : state
+    return personId
+      ? t(`automations.text.presence.${where}`, { name: person(personId) })
+      : t(`automations.text.household.${where}`)
+  }
+  const person = (id: string) => home.facts.value.people.get(id)?.name ?? t('automations.text.removedPerson')
+
   function trigger(entry: AutomationTrigger): string {
     switch (entry.type) {
       case 'time':
@@ -111,6 +132,12 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
         )
       case 'threshold':
         return `${device(entry.endpointId)}: ${attribute(entry)} ${range(entry)}${lasting(entry.forSeconds)}`
+      case 'presence':
+        return movement(entry.event, entry.personId)
+      case 'mode':
+        return entry.to
+          ? t('automations.text.modeBecomes', { mode: mode(entry.to) })
+          : t('automations.text.modeChanges')
     }
   }
 
@@ -141,6 +168,10 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
                 : ''
         return (window + days(entry.weekdays)).replace(/^ · /, '')
       }
+      case 'presence':
+        return presence(entry.is, entry.personId)
+      case 'mode':
+        return t('automations.text.modeIs', { mode: mode(entry.is) })
     }
   }
 
@@ -174,6 +205,8 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
         return t('automations.text.wait', { duration: formatDuration(entry.seconds, locale.value) })
       case 'notify':
         return t('automations.text.notify', { message: entry.message })
+      case 'mode':
+        return t('automations.text.setMode', { mode: mode(entry.mode) })
     }
   }
 
@@ -190,6 +223,10 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
 
   function triggerTrace(trace: TriggerTrace): string {
     if (trace.type === 'manual') return t('automations.text.startedBy', { name: trace.by ?? '?' })
+    if (trace.type === 'mode' && trace.mode)
+      return t('automations.text.modeBecomes', { mode: mode(trace.mode) })
+    if (trace.type === 'presence' && trace.event)
+      return movement(trace.event, trace.personId) + (trace.byHand ? ` ${t('automations.text.byHand')}` : '')
     const ref = refOf(trace)
     if (ref)
       return `${device(ref.endpointId)}: ${t('automations.text.becomes', {
@@ -200,6 +237,8 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
   }
 
   function conditionTrace(trace: ConditionTrace): string {
+    if (trace.type === 'mode' && trace.mode) return t('automations.text.modeWas', { mode: mode(trace.mode) })
+    if (trace.type === 'presence' && trace.presence) return presence(trace.presence, trace.personId)
     const ref = refOf(trace)
     if (ref)
       return `${device(ref.endpointId)}: ${t('automations.text.was', {
@@ -219,6 +258,8 @@ export function useDescribe(home: Pick<AutomationHome, 'facts' | 'nameOf'>) {
         return t('automations.text.wait', { duration: formatDuration(trace.seconds ?? 0, locale.value) })
       case 'notify':
         return t('automations.text.notify', { message: trace.message ?? '' })
+      case 'mode':
+        return trace.mode ? t('automations.text.setMode', { mode: mode(trace.mode) }) : trace.type
       default:
         return trace.type
     }

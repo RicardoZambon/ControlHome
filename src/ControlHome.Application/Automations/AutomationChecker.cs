@@ -8,6 +8,7 @@ using ControlHome.Automation;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
+using ControlHome.Domain.Homes;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControlHome.Application.Automations;
@@ -73,6 +74,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
                      {
                          endpoint.Id,
                          device.DeviceClass,
+                         IsPersonDevice = db.PersonTrackers.Any(t => db.Endpoints.Any(e => e.Id == t.EndpointId && e.DeviceId == device.Id)),
                          // The same rule as for a command: a protected control that is gone may be any of the others now.
                          RequiresPin = endpoint.RequiresPin
                              || device.Endpoints.Any(e => e.RequiresPin && e.Capabilities.All(c => c.Retired)),
@@ -86,12 +88,14 @@ public sealed class AutomationChecker(IControlHomeDb db)
             r => r.Id,
             r => new EndpointFacts(
                 r.DeviceClass,
+                r.IsPersonDevice,
                 r.RequiresPin,
                 r.Capabilities.ToDictionary(
                     c => c.CapabilityId,
                     c => new CapabilityFacts(EndpointCapability.ResolveDefinition(c.CapabilityId, c.GenericDefinitionJson), Parse(c.ConstraintsJson)),
                     StringComparer.Ordinal)));
-        return new Facts(endpoints, commandsByScene, home is { Latitude: not null, Longitude: not null });
+        var people = await db.People.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Shared, cancellationToken);
+        return new Facts(endpoints, commandsByScene, people, home is { Latitude: not null, Longitude: not null });
     }
 
     private static IEnumerable<Guid> EndpointsOf(AutomationDefinition definition) =>
@@ -142,16 +146,18 @@ public sealed class AutomationChecker(IControlHomeDb db)
 
     public sealed record CapabilityFacts(CapabilityDefinition? Definition, JsonElement? Constraints);
 
-    public sealed record EndpointFacts(string? DeviceClass, bool RequiresPin, IReadOnlyDictionary<string, CapabilityFacts> Capabilities);
+    /// <param name="IsPersonDevice">It shows where a person is, so its values are hidden.</param>
+    public sealed record EndpointFacts(string? DeviceClass, bool IsPersonDevice, bool RequiresPin, IReadOnlyDictionary<string, CapabilityFacts> Capabilities);
 
-    /// <summary>The devices, scenes and home the checks run against.</summary>
+    /// <summary>The devices, scenes, people (with whether they share where they are) and home the checks run against.</summary>
     public sealed class Facts(
         IReadOnlyDictionary<Guid, EndpointFacts> endpoints,
         IReadOnlyDictionary<Guid, IReadOnlyList<SceneCommand>> scenes,
+        IReadOnlyDictionary<Guid, bool> people,
         bool hasLocation)
     {
-        /// <summary>No devices and no scenes: every reference is missing, everything else is checked (a backup's definitions).</summary>
-        public static Facts Empty { get; } = new(new Dictionary<Guid, EndpointFacts>(), new Dictionary<Guid, IReadOnlyList<SceneCommand>>(), true);
+        /// <summary>No devices, scenes and people: every reference is missing, everything else is checked (a backup's definitions).</summary>
+        public static Facts Empty { get; } = new(new Dictionary<Guid, EndpointFacts>(), new Dictionary<Guid, IReadOnlyList<SceneCommand>>(), new Dictionary<Guid, bool>(), true);
 
         /// <summary>Checks a scene that is being saved.</summary>
         public AutomationCheck CheckScene(IReadOnlyList<SceneCommand> commands, bool allowSafetyCritical) =>
@@ -222,6 +228,30 @@ public sealed class AutomationChecker(IControlHomeDb db)
                 CheckAction(check, At("definition.actions", i), actions[i]);
             }
 
+            for (var i = 0; i < triggers.Count; i++)
+            {
+                // Everybody who controls the home sets its mode, so a mode opens nothing.
+                check.Require(
+                    check.Critical.Count == 0 || triggers[i] is not ModeTrigger,
+                    At("definition.triggers", i),
+                    ErrorCodes.AutomationsModeNotSafetyCritical);
+
+                // The household grows when somebody starts to share: the Admin approves for named people only.
+                check.Require(
+                    check.Critical.Count == 0 || triggers[i] is not PresenceTrigger { PersonId: null },
+                    At("definition.triggers", i),
+                    ErrorCodes.AutomationsPersonRequired);
+            }
+
+            if (check.Critical.Count > 0)
+            {
+                foreach (var part in SafeFlatten(definition.Condition))
+                {
+                    check.Require(part is not ModeCondition, "definition.condition", ErrorCodes.AutomationsModeNotSafetyCritical);
+                    check.Require(part is not PresenceCondition { PersonId: null }, "definition.condition", ErrorCodes.AutomationsPersonRequired);
+                }
+            }
+
             return check.Finish(isAllowed);
         }
 
@@ -262,9 +292,27 @@ public sealed class AutomationChecker(IControlHomeDb db)
                     CheckNumber(check, path, threshold.Ref);
                     CheckRange(check, path, threshold.Above, threshold.Below);
                     break;
+                case ModeTrigger mode:
+                    check.Require(mode.To is null || Enum.IsDefined(mode.To.Value), $"{path}.to", ErrorCodes.AutomationsInvalidValue);
+                    break;
+                case PresenceTrigger presence:
+                    check.Require(Enum.IsDefined(presence.Event), $"{path}.event", ErrorCodes.AutomationsInvalidValue);
+                    CheckPerson(check, path, presence.PersonId);
+                    break;
                 default:
                     check.Add(path, ErrorCodes.AutomationsRequired);
                     break;
+            }
+        }
+
+        /// <summary>Without a person it is about everybody who shares.</summary>
+        private void CheckPerson(Findings check, string path, Guid? personId)
+        {
+            if (personId is { } id)
+            {
+                var known = people.TryGetValue(id, out var shares);
+                check.Require(known, path, ErrorCodes.AutomationsReferenceMissing);
+                check.Require(!known || shares, path, ErrorCodes.AutomationsPersonNotShared);
             }
         }
 
@@ -313,6 +361,13 @@ public sealed class AutomationChecker(IControlHomeDb db)
                     check.Require(time.Before is null || LocalTime.TryParse(time.Before, out _), $"{path}.before", ErrorCodes.AutomationsInvalidTime);
                     CheckWeekdays(check, path, time.Weekdays);
                     break;
+                case ModeCondition mode:
+                    check.Require(Enum.IsDefined(mode.Is), $"{path}.is", ErrorCodes.AutomationsInvalidValue);
+                    break;
+                case PresenceCondition presence:
+                    check.Require(presence.Is is PresenceState.Home or PresenceState.Away, $"{path}.is", ErrorCodes.AutomationsInvalidValue);
+                    CheckPerson(check, path, presence.PersonId);
+                    break;
                 default:
                     check.Add(path, ErrorCodes.AutomationsRequired);
                     break;
@@ -356,6 +411,9 @@ public sealed class AutomationChecker(IControlHomeDb db)
                     break;
                 case DelayAction delay:
                     check.Require(delay.Seconds is >= 1 and <= AutomationLimits.MaxDelaySeconds, $"{path}.seconds", ErrorCodes.AutomationsInvalidValue);
+                    break;
+                case ModeAction mode:
+                    check.Require(Enum.IsDefined(mode.Mode), $"{path}.mode", ErrorCodes.AutomationsInvalidValue);
                     break;
                 case NotifyAction notify:
                     check.Require(!string.IsNullOrWhiteSpace(notify.Message), $"{path}.message", ErrorCodes.AutomationsRequired);
@@ -408,6 +466,7 @@ public sealed class AutomationChecker(IControlHomeDb db)
         {
             var found = attribute.Attribute is null ? null : Find(attribute.EndpointId, attribute.CapabilityId)?.Definition?.FindAttribute(attribute.Attribute);
             check.Require(found is not null, path, ErrorCodes.AutomationsReferenceMissing);
+            check.Require(found is null || !endpoints[attribute.EndpointId].IsPersonDevice, path, ErrorCodes.AutomationsPersonDevice);
             return found;
         }
 

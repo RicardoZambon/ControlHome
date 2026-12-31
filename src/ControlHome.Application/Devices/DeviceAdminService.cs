@@ -3,6 +3,7 @@ using ControlHome.Application.Abstractions;
 using ControlHome.Application.Auditing;
 using ControlHome.Application.Automations;
 using ControlHome.Application.Common;
+using ControlHome.Application.People;
 using ControlHome.Application.Realtime;
 using ControlHome.Application.Runtime;
 using ControlHome.Application.Security;
@@ -22,7 +23,8 @@ public sealed class DeviceAdminService(
     SafetyGrantStore grants,
     IRealtimePublisher publisher,
     IAuditLog auditLog,
-    IAutomationRuntime automations)
+    IAutomationRuntime automations,
+    IHomeRuntime home)
 {
     public const string DeviceTarget = "device";
     public const string EndpointTarget = "endpoint";
@@ -30,7 +32,8 @@ public sealed class DeviceAdminService(
     /// <summary>
     /// The new device takes over the old one (see <see cref="IDeviceInventoryAdmin.ReplaceAsync"/>); returns it. Errors:
     /// 404 <c>devices.not_found</c>; 400 <c>validation.failed</c> with <c>errors.newDeviceId</c> = <c>devices.not_found</c>
-    /// or <c>devices.replace_same</c>; 409 <c>devices.replace_loses_pin</c>, 409 <c>runtime.standby</c> and 503 <c>runtime.starting</c> like integration changes
+    /// or <c>devices.replace_same</c>; 409 <c>devices.replace_loses_pin</c>, <c>people.device_not_replaceable</c>, <c>runtime.standby</c> and
+    /// 503 <c>runtime.starting</c> like integration changes
     /// (the process that runs the devices keeps them in memory: only it may delete one and move its attributes).
     /// </summary>
     public async Task<Result<DeviceDetailDto>> ReplaceAsync(Guid id, ReplaceDeviceRequest request, CancellationToken cancellationToken)
@@ -41,11 +44,19 @@ public sealed class DeviceAdminService(
             return refused;
         }
 
+        // Its history would move to a device that everybody sees.
+        if ((await PersonDevices.LoadAsync(db, cancellationToken)).Contains(id))
+        {
+            return AppError.Conflict(ErrorCodes.PeopleDeviceNotReplaceable, "The device belongs to a person.");
+        }
+
         var replaced = await inventory.ReplaceAsync(id, request.NewDeviceId, cancellationToken);
         if (replaced.IsFailure)
         {
             return replaced.Error;
         }
+
+        await home.ReloadAsync();
 
         // Automations and scenes now name the new device.
         await automations.ReloadAsync();

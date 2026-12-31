@@ -108,13 +108,18 @@ describe('realtime store: connection and state', () => {
     expect(realtime.automationsVersion).toBe(1)
 
     const listener = vi.fn()
-    const stop = realtime.onAutomationNotified(listener)
-    const notification = { automationId: 'a1', automationName: 'Washer', message: 'Done', code: null }
-    hub.send('AutomationNotified', notification)
+    const stop = realtime.onNotification(listener)
+    const notification = { notification: { id: 'n1', title: 'Washer' }, quiet: false }
+    hub.send('NotificationReceived', notification)
     expect(listener).toHaveBeenCalledExactlyOnceWith(notification)
     stop()
-    hub.send('AutomationNotified', notification)
+    hub.send('NotificationReceived', notification)
     expect(listener).toHaveBeenCalledTimes(1)
+
+    hub.send('HomeChanged')
+    hub.send('PeopleChanged')
+    hub.send('NotificationsChanged')
+    expect([realtime.homeVersion, realtime.peopleVersion, realtime.notificationsVersion]).toEqual([1, 1, 1])
   })
 
   it('applies StateChanged batches, filling in the members the server left out, and ignores older values', async () => {

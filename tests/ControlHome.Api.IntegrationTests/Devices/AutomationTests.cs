@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ControlHome.Application.Automations;
 using ControlHome.Application.Devices;
+using ControlHome.Application.Notifications;
 using ControlHome.Automation;
 using ControlHome.Connectors.Abstractions;
 using ControlHome.Domain.Automations;
@@ -18,7 +19,7 @@ namespace ControlHome.Api.IntegrationTests.Devices;
 
 /// <summary>Scenes and automations through the API, the engine, the command path and the database.</summary>
 [Collection(DevicesCollection.Name)]
-public sealed class AutomationTests(DevicesApiFactory factory) : DevicesTestBase(factory)
+public sealed class AutomationTests(DevicesApiFactory factory) : AutomationsTestBase(factory)
 {
     [Fact]
     public async Task A_state_change_runs_the_actions_and_leaves_a_trace()
@@ -38,8 +39,8 @@ public sealed class AutomationTests(DevicesApiFactory factory) : DevicesTestBase
         run.Trace.Condition!.Result.ShouldBe(true);
         run.Trace.Steps.Select(s => s.Status).ShouldBe([StepStatuses.Done, StepStatuses.Done]);
         await WaitForStateAsync(viewer, AttributeId(blind, CapabilityIds.Cover, "coverState"), StateValue.String("open"));
-        var notification = Factory.Realtime.Messages.Select(m => m.Payload).OfType<AutomationNotificationDto>().ShouldHaveSingleItem();
-        (notification.AutomationName, notification.Message, notification.Code).ShouldBe(("Washer done", "The washer is done", null));
+        var notification = (await viewer.GetFromJsonAsync<NotificationDto[]>("/api/notifications", Ct))!.ShouldHaveSingleItem();
+        (notification.Title, notification.Message, notification.Code).ShouldBe(("Washer done", "The washer is done", null));
 
         // The command is in the audit log under the automation's name.
         await RecordingRealtimePublisher.WaitUntilAsync(async () => (await AuditEntriesAsync("commands.executed")).Count == 1, "audited");
@@ -147,19 +148,23 @@ public sealed class AutomationTests(DevicesApiFactory factory) : DevicesTestBase
             null,
             [new NotifyAction("It moved")]));
 
-        for (var i = 1; i <= AutomationEngine.MaxStartsPerWindow + 10; i++)
-        {
-            await InjectAsync(admin, position, StateValue.Number(i));
-        }
-
+        // A change during a run starts nothing (mode "single"), so the number of changes needed varies.
         AutomationDto? off = null;
+        var moves = 0;
         await RecordingRealtimePublisher.WaitUntilAsync(
-            async () => !(off = (await viewer.GetFromJsonAsync<AutomationDto>($"/api/automations/{automation.Id}", Ct))!).Enabled,
-            "it is off");
+            async () =>
+            {
+                await InjectAsync(admin, position, StateValue.Number(++moves % 100));
+                return !(off = (await viewer.GetFromJsonAsync<AutomationDto>($"/api/automations/{automation.Id}", Ct))!).Enabled;
+            },
+            "it is off",
+            timeoutSeconds: 40);
+        moves.ShouldBeGreaterThan(AutomationEngine.MaxStartsPerWindow);
         off!.DisabledReason.ShouldBe("automations.too_many_runs");
         (await AuditEntriesAsync("automations.disabled")).ShouldHaveSingleItem().DetailsJson!.ShouldContain("automations.too_many_runs");
-        Factory.Realtime.Messages.Select(m => m.Payload).OfType<AutomationNotificationDto>()
-            .Count(n => n.Code == "automations.too_many_runs").ShouldBe(1);
+        await RecordingRealtimePublisher.WaitUntilAsync(
+            async () => (await viewer.GetFromJsonAsync<NotificationDto[]>("/api/notifications", Ct))!.Count(n => n.Code == "automations.too_many_runs") == 1,
+            "everybody is told");
 
         // An Admin switches it on again.
         using var on = await admin.PutAsJsonAsync($"/api/automations/{automation.Id}/enabled", new SetAutomationEnabledRequest(true), Ct);
@@ -597,74 +602,5 @@ public sealed class AutomationTests(DevicesApiFactory factory) : DevicesTestBase
         await CreateIntegrationAsync(admin, GadgetsConnectorFactory.Key, "{}");
         var devices = await WaitForDevicesAsync(admin, 3);
         return (DeviceOfClass(devices, DeviceClasses.Washer), DeviceOfClass(devices, DeviceClasses.Blind));
-    }
-
-    private static Task<HttpResponseMessage> SaveAsync(HttpClient client, string name, AutomationDefinition definition, bool allowSafetyCritical = false) =>
-        client.PostAsJsonAsync("/api/automations", new SaveAutomationRequest(name, true, definition, allowSafetyCritical, null), Ct);
-
-    private static async Task<AutomationDto> CreateAsync(HttpClient admin, string name, AutomationDefinition definition)
-    {
-        using var response = await SaveAsync(admin, name, definition);
-        await response.ShouldHaveStatusAsync(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<AutomationDto>(Ct))!;
-    }
-
-    private static async Task<AutomationDto> ApproveAsync(HttpClient admin, string name, AutomationDefinition definition)
-    {
-        using var response = await SaveAsync(admin, name, definition, allowSafetyCritical: true);
-        await response.ShouldHaveStatusAsync(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<AutomationDto>(Ct))!;
-    }
-
-    private static async Task<AutomationDto> GetAsync(HttpClient client, Guid id) =>
-        (await client.GetFromJsonAsync<AutomationDto>($"/api/automations/{id}", Ct))!;
-
-    /// <summary>Saves other commands into the scene, with the safety permission.</summary>
-    private static async Task<SceneDto> SaveSceneAsync(HttpClient admin, SceneDto old, params SceneCommand[] commands)
-    {
-        using var response = await admin.PutAsJsonAsync($"/api/scenes/{old.Id}", new SaveSceneRequest(old.Name, commands, true, old.Version), Ct);
-        await response.ShouldHaveStatusAsync(HttpStatusCode.OK);
-        return (await response.Content.ReadFromJsonAsync<SceneDto>(Ct))!;
-    }
-
-    private static async Task<SceneDto> CreateSceneAsync(HttpClient admin, string name, params SceneCommand[] commands)
-    {
-        using var response = await admin.PostAsJsonAsync("/api/scenes", new SaveSceneRequest(name, commands, false, null), Ct);
-        await response.ShouldHaveStatusAsync(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<SceneDto>(Ct))!;
-    }
-
-    private static async Task<Guid> RunAsync(HttpClient client, Guid id)
-    {
-        using var response = await client.PostAsync($"/api/automations/{id}/run", null, Ct);
-        await response.ShouldHaveStatusAsync(HttpStatusCode.Accepted);
-        return (await response.Content.ReadFromJsonAsync<AutomationRunAcceptedDto>(Ct))!.RunId;
-    }
-
-    private static async Task<IReadOnlyList<AutomationRunDto>> RunsAsync(HttpClient client, Guid id) =>
-        (await client.GetFromJsonAsync<AutomationRunDto[]>($"/api/automations/{id}/runs", Ct))!;
-
-    private static async Task<AutomationRunDto> WaitForRunAsync(HttpClient client, Guid id)
-    {
-        AutomationRunDto? run = null;
-        await RecordingRealtimePublisher.WaitUntilAsync(
-            async () => (run = (await RunsAsync(client, id)).FirstOrDefault(r => r.Status != AutomationRunStatuses.Running)) is not null,
-            "a run has ended");
-        return run!;
-    }
-
-    private static async Task InjectAsync(HttpClient client, int attributeId, StateValue value)
-    {
-        using var response = await client.PostAsJsonAsync($"/api/_test/devices/{attributeId}/state", new { value }, Ct);
-        await response.ShouldHaveStatusAsync(HttpStatusCode.NoContent);
-    }
-
-    private static Task<DateTimeOffset> ClockAsync(HttpClient client) => AdvanceAsync(client, 0);
-
-    private static async Task<DateTimeOffset> AdvanceAsync(HttpClient client, double seconds)
-    {
-        using var response = await client.PostAsJsonAsync("/api/_test/clock", new { advanceSeconds = seconds }, Ct);
-        await response.ShouldHaveStatusAsync(HttpStatusCode.OK);
-        return (await response.BodyAsync()).GetProperty("nowUtc").GetDateTimeOffset();
     }
 }

@@ -99,6 +99,18 @@ public sealed class EndpointContractTests(NoDatabaseApiFactory factory) : IClass
         { "DELETE", "/api/automations/{id:guid}", "deleteAutomation", AuthorizationPolicies.Admin, null },
         { "POST", "/api/automations/{id:guid}/run", "runAutomation", AuthorizationPolicies.Member, null },
         { "GET", "/api/automations/{id:guid}/runs", "listAutomationRuns", AuthorizationPolicies.Viewer, null },
+        { "PUT", "/api/home/mode", "setHomeMode", AuthorizationPolicies.Member, null },
+        { "GET", "/api/people", "listPeople", AuthorizationPolicies.Viewer, null },
+        { "POST", "/api/people", "createPerson", AuthorizationPolicies.Admin, null },
+        { "PUT", "/api/people/{id:guid}", "updatePerson", AuthorizationPolicies.Admin, null },
+        { "DELETE", "/api/people/{id:guid}", "deletePerson", AuthorizationPolicies.Admin, null },
+        { "PUT", "/api/people/{id:guid}/sharing", "setPersonSharing", AuthorizationPolicies.Viewer, null },
+        { "DELETE", "/api/people/{id:guid}/devices", "releasePersonDevices", AuthorizationPolicies.Viewer, null },
+        { "PUT", "/api/people/{id:guid}/state", "setPersonState", AuthorizationPolicies.Viewer, null },
+        { "GET", "/api/notifications", "listNotifications", AuthorizationPolicies.Viewer, null },
+        { "POST", "/api/notifications/read", "readNotifications", AuthorizationPolicies.Viewer, null },
+        { "DELETE", "/api/notifications/{id:guid}", "deleteNotification", AuthorizationPolicies.Viewer, null },
+        { "POST", "/api/notifications/delete", "deleteReadNotifications", AuthorizationPolicies.Viewer, null },
     };
 
     [Fact]
@@ -107,7 +119,7 @@ public sealed class EndpointContractTests(NoDatabaseApiFactory factory) : IClass
         using var document = await OpenApiDocument.LoadAsync(TestContext.Current.CancellationToken);
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
 
-        foreach (var name in new[] { "StateDelta", "AvailabilityChangedDto", "IntegrationStatusChangedDto", "CommandStatusDto", "SystemStatusDto", "StateValue", "AutomationNotificationDto" })
+        foreach (var name in new[] { "StateDelta", "AvailabilityChangedDto", "IntegrationStatusChangedDto", "CommandStatusDto", "SystemStatusDto", "StateValue", "NotificationReceivedDto" })
         {
             schemas.TryGetProperty(name, out _).ShouldBeTrue($"{name} missing from openapi.json components");
         }

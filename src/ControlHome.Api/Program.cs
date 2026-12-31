@@ -12,6 +12,8 @@ using ControlHome.Api.Features.Floors;
 using ControlHome.Api.Features.History;
 using ControlHome.Api.Features.Home;
 using ControlHome.Api.Features.Integrations;
+using ControlHome.Api.Features.Notifications;
+using ControlHome.Api.Features.People;
 using ControlHome.Api.Features.Placements;
 using ControlHome.Api.Features.Settings;
 using ControlHome.Api.Features.Setup;
@@ -28,6 +30,7 @@ using ControlHome.Application.Auth;
 using ControlHome.Application.Automations;
 using ControlHome.Application.HomeBackup;
 using ControlHome.Application.Dashboard;
+using ControlHome.Application.Notifications;
 using ControlHome.Application.Demo;
 using ControlHome.Application.Devices;
 using ControlHome.Application.Files;
@@ -123,6 +126,7 @@ try
     builder.Services.AddBackup();
     builder.Services.AddCameraLiveView();
     builder.Services.AddAutomations();
+    builder.Services.AddPeopleAndNotifications();
 
     var app = builder.Build();
 
@@ -170,6 +174,8 @@ try
     app.MapCameraEndpoints();
     app.MapSceneEndpoints();
     app.MapAutomationEndpoints();
+    app.MapPeopleEndpoints();
+    app.MapNotificationEndpoints();
     app.MapHomeHub();
     if (app.Environment.IsEnvironment(TestingEndpoints.EnvironmentName))
     {

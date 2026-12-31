@@ -2,11 +2,12 @@ using System.Text.Json;
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Common;
 using ControlHome.Application.Devices;
-using ControlHome.Application.Realtime;
-using ControlHome.Application.Runtime;
+using ControlHome.Application.Homes;
+using ControlHome.Application.Notifications;
 using ControlHome.Application.Security;
 using ControlHome.Automation;
 using ControlHome.Domain.Automations;
+using ControlHome.Domain.Homes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,8 +20,7 @@ namespace ControlHome.Application.Automations;
 public sealed class AutomationActionRunner(
     IServiceScopeFactory scopes,
     SceneRunner scenes,
-    IRealtimePublisher publisher,
-    IRuntimeClock clock) : IActionRunner
+    NotificationSender notifications) : IActionRunner
 {
     public async Task<ActionResult> SendCommandAsync(
         Guid endpointId,
@@ -44,7 +44,7 @@ public sealed class AutomationActionRunner(
         {
             null => ActionResult.Done,
             SceneRunner.ErrorSuperseded => new ActionResult(true, code),
-            _ => ActionResult.Failed(code),
+            _ => ActionResult.Failed(Reason(code, context)),
         };
     }
 
@@ -70,8 +70,12 @@ public sealed class AutomationActionRunner(
             new CommandOrigin(SceneRunner.SystemActor(context.AutomationName), context.AutomationId, context.RunId, sceneId),
             context.Touching,
             cancellationToken).ConfigureAwait(false);
-        return results.FirstOrDefault(r => !r.Succeeded) is { } failed ? ActionResult.Failed(failed.Code ?? ErrorCodes.CommandsFailed) : ActionResult.Done;
+        return results.FirstOrDefault(r => !r.Succeeded) is { } failed ? ActionResult.Failed(Reason(failed.Code ?? ErrorCodes.CommandsFailed, context)) : ActionResult.Done;
     }
+
+    /// <summary>An Admin did allow it, so "not allowed" would send people looking in the wrong place.</summary>
+    private static string Reason(string code, ActionContext context) =>
+        context.Unproven && code == ErrorCodes.SafetyNotAllowed ? ErrorCodes.AutomationsNotProven : code;
 
     /// <summary>What the automation may send now: read from the database, because the engine's copy may be older.</summary>
     private async Task<IReadOnlyList<ApprovedCommand>> ApprovedAsync(ActionContext context, CancellationToken cancellationToken)
@@ -92,8 +96,18 @@ public sealed class AutomationActionRunner(
     public Task NotifyAsync(string message, ActionContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return publisher.AutomationNotifiedAsync(
-            new AutomationNotificationDto(context.AutomationId, context.AutomationName, message, null, clock.Time.GetUtcNow()),
-            cancellationToken);
+        var draft = new NotificationDraft(context.AutomationName, context.AutomationId, message);
+        return context.LookedAt is { } people
+            ? notifications.SendAboutAsync(people, draft, cancellationToken)
+            : notifications.SendToEverybodyAsync(draft, cancellationToken);
+    }
+
+    public async Task SetModeAsync(HomeMode mode, ActionContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<HomeService>()
+            .SetModeAsync(mode, SceneRunner.SystemActor(context.AutomationName), cancellationToken)
+            .ConfigureAwait(false);
     }
 }

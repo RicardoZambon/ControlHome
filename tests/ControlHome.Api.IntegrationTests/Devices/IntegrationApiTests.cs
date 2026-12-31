@@ -25,7 +25,7 @@ public sealed class IntegrationApiTests(DevicesApiFactory factory) : DevicesTest
         (simulated.DisplayName, simulated.Category, simulated.Icon).ShouldBe((new LocalizedTextDto("Simulated home", "Casa simulada"), "virtual", "flask-conical"));
         simulated.ConfigFields.Select(f => f.Key).ShouldBe(["preset", "language", "seed", "simulateReauth"]);
         simulated.ConfigFields.Where(f => f.Advanced).Select(f => f.Key).ShouldBe(["language", "seed", "simulateReauth"]);
-        simulated.ConfigFields[0].Schema.ShouldBeOfType<EnumSchema>().Values.ShouldBe(["basic", "demo"]);
+        simulated.ConfigFields[0].Schema.ShouldBeOfType<EnumSchema>().Values.ShouldBe(["basic", "demo", "phones"]);
         (simulated.Features.PushInventory, simulated.Features.SetupFlow, simulated.Features.Reauth, simulated.Features.Experimental).ShouldBe((true, true, true, false));
         connectors.Single(c => c.Key == CanaryConnectorFactory.Key).ConfigFields.Single(f => f.Key == "token").Secret.ShouldBeTrue();
     }

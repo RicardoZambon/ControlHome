@@ -2,6 +2,7 @@ using ControlHome.Application.Abstractions;
 using ControlHome.Application.Runtime;
 using ControlHome.Domain.Devices;
 using ControlHome.Infrastructure.Automations;
+using ControlHome.Infrastructure.Homes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,6 +23,7 @@ public sealed partial class DeviceRuntime(
     StateWriteBehind writeBehind,
     RealtimeBatcher realtime,
     IntegrationSupervisor supervisor,
+    HomeRuntime home,
     AutomationRuntime automations,
     ILogger<DeviceRuntime> logger)
 {
@@ -61,6 +63,7 @@ public sealed partial class DeviceRuntime(
             LogActivated(registry.DeviceCount, cache.Count);
 
             // Before the first device reports, so no change is missed.
+            await home.StartAsync(cancellationToken).ConfigureAwait(false);
             await automations.StartAsync(cancellationToken).ConfigureAwait(false);
             await supervisor.StartAllAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -81,6 +84,9 @@ public sealed partial class DeviceRuntime(
                 await automations.StopAsync().ConfigureAwait(false);
                 await supervisor.StopAllAsync().ConfigureAwait(false);
                 await processor.StopAsync().ConfigureAwait(false);
+
+                // After the last report: until then it knows which values nobody may see.
+                await home.StopAsync().ConfigureAwait(false);
                 await writeBehind.StopAsync(cancellationToken).ConfigureAwait(false);
                 await realtime.FlushAsync().ConfigureAwait(false);
                 cache.Invalidate();
@@ -106,6 +112,7 @@ public sealed partial class DeviceRuntime(
         try
         {
             await automations.ClearAsync().ConfigureAwait(false);
+            await home.ClearAsync().ConfigureAwait(false);
             await supervisor.StopAllAsync(keepAccepting: true).ConfigureAwait(false);
             processor.Clear();
             await processor.WhenIdleAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);

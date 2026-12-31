@@ -1,5 +1,6 @@
 using ControlHome.Application.Abstractions;
 using ControlHome.Application.Common;
+using ControlHome.Application.People;
 using ControlHome.Application.Runtime;
 using ControlHome.Domain.Devices;
 using ControlHome.Domain.History;
@@ -56,7 +57,7 @@ public sealed class HistoryQueryService(IControlHomeDb db, IRuntimeClock clock)
                 select new { a.Key, c.CapabilityId, c.GenericDefinitionJson })
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
-        if (attribute is null)
+        if (attribute is null || (await PersonDevices.AttributesAsync(db, cancellationToken)).Contains(attributeId))
         {
             return AppError.NotFound(ErrorCodes.AttributesNotFound, "No such attribute.");
         }
@@ -124,6 +125,12 @@ public sealed class HistoryQueryService(IControlHomeDb db, IRuntimeClock clock)
             }
 
             rows = rows.Where(e => e.EndpointId == endpointId);
+        }
+
+        var hidden = await PersonDevices.LoadAsync(db, cancellationToken);
+        if (hidden.Count > 0)
+        {
+            rows = rows.Where(e => !db.Endpoints.Any(x => x.Id == e.EndpointId && hidden.Contains(x.DeviceId)));
         }
 
         var firstHour = RollupMath.Floor(range.From, HourlyStatistic.BucketLength);

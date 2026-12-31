@@ -74,7 +74,8 @@ Plan: [`plans/phase-0-foundation.md`](plans/phase-0-foundation.md)
 
 - [ ] **3.1 Engine MVP** ([plan](plans/phase-3-automation.md)): scenes, a form-based builder, run traces, templates ("sunset → lights", "washer finished →
   notify"). Spec: `sunset-automation` (advances `/api/_test/clock`). Tag **`v0.3`**.
-- [ ] **3.2 Full engine**: home modes, persons / presence (manual and device-based), notification center.
+- [ ] **3.2 Home and people**: home modes, persons / presence (manual and device-based), notification center.
+  Plan: [presence and notifications](plans/phase-3-presence-notifications.md).
 
 ## Phase 4 — Vendor connectors, wave 2 → tag `v0.4`
 

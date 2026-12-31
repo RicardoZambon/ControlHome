@@ -1,10 +1,10 @@
 import {
   getState,
   type AttributeStateDto,
-  type AutomationNotificationDto,
   type AvailabilityChangedDto,
   type CommandStatusDto,
   type IntegrationStatusChangedDto,
+  type NotificationReceivedDto,
   type StateDelta,
   type StateValue,
   type SystemStatusDto,
@@ -154,7 +154,13 @@ export const useRealtimeStore = defineStore('realtime', () => {
   const devicesVersion = ref(0)
   /** Bumped on every `AutomationsChanged`: a scene, an automation or a run changed. */
   const automationsVersion = ref(0)
-  const notificationListeners = new Set<(notification: AutomationNotificationDto) => void>()
+  /** Bumped on every `HomeChanged`: the home's mode. */
+  const homeVersion = ref(0)
+  /** Bumped on every `PeopleChanged`: somebody the reader may see. */
+  const peopleVersion = ref(0)
+  /** Bumped on every `NotificationsChanged`: the reader read or deleted some, maybe in another window. */
+  const notificationsVersion = ref(0)
+  const notificationListeners = new Set<(received: NotificationReceivedDto) => void>()
   /** Bumped after every completed resync. */
   const resyncCount = ref(0)
 
@@ -225,8 +231,17 @@ export const useRealtimeStore = defineStore('realtime', () => {
     current.on('AutomationsChanged', () => {
       if (live()) automationsVersion.value += 1
     })
-    current.on('AutomationNotified', (notification: AutomationNotificationDto) => {
-      if (live()) for (const listener of notificationListeners) listener(notification)
+    current.on('HomeChanged', () => {
+      if (live()) homeVersion.value += 1
+    })
+    current.on('PeopleChanged', () => {
+      if (live()) peopleVersion.value += 1
+    })
+    current.on('NotificationsChanged', () => {
+      if (live()) notificationsVersion.value += 1
+    })
+    current.on('NotificationReceived', (received: NotificationReceivedDto) => {
+      if (live()) for (const listener of notificationListeners) listener(received)
     })
     current.onreconnecting(() => {
       if (live()) setStatus('reconnecting')
@@ -293,8 +308,8 @@ export const useRealtimeStore = defineStore('realtime', () => {
     }
   }
 
-  /** Calls `listener` for every message of an automation; returns how to stop. */
-  function onAutomationNotified(listener: (notification: AutomationNotificationDto) => void): () => void {
+  /** Calls `listener` for every notification of the reader; returns how to stop. */
+  function onNotification(listener: (received: NotificationReceivedDto) => void): () => void {
     notificationListeners.add(listener)
     return () => notificationListeners.delete(listener)
   }
@@ -537,7 +552,10 @@ export const useRealtimeStore = defineStore('realtime', () => {
     devicesVersion,
     resyncCount,
     automationsVersion,
-    onAutomationNotified,
+    homeVersion,
+    peopleVersion,
+    notificationsVersion,
+    onNotification,
     pending,
     start,
     stop,

@@ -43,7 +43,9 @@
     "sun": "Sunrise or sunset",
     "time": "Time of day",
     "state": "Device changes",
-    "threshold": "Value crosses a limit"
+    "threshold": "Value crosses a limit",
+    "presence": "Somebody arrives or leaves",
+    "mode": "Home mode changes"
   },
   "conditions": {
     "state": "Device state",
@@ -51,7 +53,9 @@
     "time": "Time of day",
     "all": "All of these",
     "any": "Any of these",
-    "not": "Not"
+    "not": "Not",
+    "presence": "Somebody is home or away",
+    "mode": "Home mode"
   },
   "steps": {
     "command": "Control a device",
@@ -60,7 +64,8 @@
     "notify": "Show a message",
     "done": "done",
     "failed": "failed",
-    "interrupted": "interrupted"
+    "interrupted": "interrupted",
+    "mode": "Set the home mode"
   },
   "fields": {
     "name": "Name",
@@ -90,9 +95,13 @@
     "scene": "Scene",
     "wait": "Wait for",
     "message": "Message",
-    "messageHelp": "It shows on every ControlHome page open at that moment. It is not sent to phones, and nobody sees it later except in the run history.",
+    "messageHelp": "It goes to the notifications of every account. If the automation looks at people, only those who may see them get it.",
     "continueOnError": "Go on if this fails",
-    "mode": "If it starts again while running"
+    "mode": "If it starts again while running",
+    "person": "Person",
+    "movement": "What happens",
+    "modeBecomes": "Changes to",
+    "homeMode": "Home mode"
   },
   "match": {
     "all": "All of them",
@@ -149,7 +158,28 @@
     "notify": "Message: {message}",
     "startedBy": "Started by {name}",
     "removedDevice": "Removed device",
-    "removedScene": "removed scene"
+    "removedScene": "removed scene",
+    "presence": {
+      "arrives": "{name} arrives",
+      "leaves": "{name} leaves",
+      "home": "{name} is at home",
+      "away": "{name} is away",
+      "unknown": "Unknown whether {name} is at home"
+    },
+    "household": {
+      "arrives": "The first person arrives",
+      "leaves": "The last person leaves",
+      "home": "Somebody is at home",
+      "away": "Everybody is away",
+      "unknown": "Unknown whether somebody is at home"
+    },
+    "byHand": "(set by hand)",
+    "modeBecomes": "Home mode changes to {mode}",
+    "modeChanges": "Home mode changes",
+    "modeIs": "Home mode is {mode}",
+    "modeWas": "Home mode was {mode}",
+    "setMode": "Home mode: {mode}",
+    "removedPerson": "somebody no longer shown"
   },
   "status": {
     "running": "Running",
@@ -185,6 +215,14 @@
       "name": "Door left open",
       "description": "Show a message when a door stays open for 10 minutes.",
       "message": "A door has been open for 10 minutes."
+    },
+    "everybody-left": {
+      "name": "Everybody left",
+      "description": "Sets the home mode to away when the last person leaves."
+    },
+    "somebody-home": {
+      "name": "Somebody is home",
+      "description": "Sets the home mode to home when the first person arrives."
     }
   },
   "safety": {
@@ -228,5 +266,18 @@
     "emptyMember": "No scenes yet. An admin can create them.",
     "none": "There are no scenes yet. Create one first.",
     "deleteDescription": "Its devices stay as they are. A scene that an automation uses can't be deleted."
-  }
+  },
+  "presence": {
+    "arrives": "Arrives",
+    "leaves": "Leaves",
+    "home": "At home",
+    "away": "Away"
+  },
+  "household": {
+    "arrives": "The first one to arrive",
+    "leaves": "The last one to leave",
+    "home": "Anybody",
+    "away": "Everybody"
+  },
+  "personHelp": "Only people who share where they are count."
 }

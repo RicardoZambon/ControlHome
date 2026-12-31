@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
+using ControlHome.Domain.Homes;
 
 namespace ControlHome.Automation.Tests;
 
@@ -11,6 +12,8 @@ internal sealed class FakeStates : IStateReader
 
     public void Set(AttributeRef attribute, StateValue value, DateTimeOffset changedAt = default, bool restored = false, bool online = true) =>
         _values[attribute] = new StateReading(value, changedAt, restored, online);
+
+    public HomeReading Home { get; set; } = HomeReading.Empty;
 
     public StateReading? Find(AttributeRef attribute) => _values.GetValueOrDefault(attribute);
 }
@@ -80,6 +83,9 @@ internal sealed class FakeActions : IActionRunner
 
     public Task<ActionResult> ActivateSceneAsync(Guid sceneId, ActionContext context, CancellationToken cancellationToken) =>
         Call("scene", context, cancellationToken);
+
+    public Task SetModeAsync(HomeMode mode, ActionContext context, CancellationToken cancellationToken) =>
+        Call($"mode:{mode}", context, cancellationToken);
 
     public Task NotifyAsync(string message, ActionContext context, CancellationToken cancellationToken) =>
         Call(message, context, cancellationToken);

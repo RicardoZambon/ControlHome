@@ -16,6 +16,8 @@ public sealed class DatabaseReset(ControlHomeDbContext db)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+            await db.Notifications.ExecuteDeleteAsync(ct);
+            await db.People.ExecuteDeleteAsync(ct);
             await db.UserTokens.ExecuteDeleteAsync(ct);
             await db.UserLogins.ExecuteDeleteAsync(ct);
             await db.UserClaims.ExecuteDeleteAsync(ct);

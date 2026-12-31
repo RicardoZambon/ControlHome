@@ -512,12 +512,12 @@ and deleting an integration never waits on years of history. Times are UTC `date
   min(retention, 5-minute watermark, energy watermark) — keeping each existing attribute's last row before the cutoff,
   which is the value carried into later buckets; `StatShortTerm` below min(retention, hourly watermark); `DeviceEvent`
   and `AuditLog` by retention only; nothing before the first rollup. Hourly statistics and energy whose attribute or
-  endpoint is gone are removed (ids found by skip-scan seeks). Later tables (Notification) plug in as
-  `IRetentionPurgeTarget`s. Batches of 5 000 never escalate to a table lock — a test checks SQL Server's lock-promotion
+  endpoint is gone are removed (ids found by skip-scan seeks). Notifications plug in as an
+  `IRetentionPurgeTarget`, and later tables can too. Batches of 5 000 never escalate to a table lock — a test checks SQL Server's lock-promotion
   counter (one 12 000-row `DELETE` does escalate, and would block the write-behind's inserts while it runs).
 - **Retention defaults** (`GET/PUT /api/settings/retention`, Admin; single row `RetentionSettings`): StateLog and
-  5-minute stats 10 days, DeviceEvent 30 days, AuditLog 1 year (365), hourly stats and energy forever; Notification
-  90 days when it lands. Automation runs are pruned by count (section 7).
+  5-minute stats 10 days, DeviceEvent 30 days, AuditLog 1 year (365), hourly stats and energy forever. Notifications: 90 days
+  and at most 200 per account (fixed). Automation runs are pruned by count (section 7).
 - **Reading history** (Viewer): `GET /api/attributes/{id}/history?from&to&resolution=auto|raw|5m|1h` →
   `HistorySeriesDto(AttributeId, Resolution, Unit, Points[T, V, Min, Max, S])`, oldest first, at most 5 000 points (the
   most recent). `auto`: raw up to 6 h, 5-minute statistics up to 7 days, hourly beyond — the finest that fits and whose
@@ -529,8 +529,8 @@ and deleting an integration never waits on years of history. Times are UTC `date
   - A definition is one `json` column with polymorphic System.Text.Json (discriminator `type`).
   - `AutomationChecker` checks definitions against the devices, scenes and home that exist now. Saving refuses what it
     finds. Reading shows it, because a device may be removed later.
-  - Backups hold scenes and automations since format version 2 (version 1 still imports). Import removes the safety
-    permission and leaves the automations that had it switched off.
+  - Backups hold scenes and automations since format version 2, and people since version 3 (older files still import).
+    Import removes the safety permission and leaves the automations that had it switched off. People come back private.
 - **Schema**
   - **SQL Server 2025 is required.** `UseCompatibilityLevel(170)` is set unconditionally, so the native `json` type is
     always used.
@@ -551,17 +551,19 @@ and deleting an integration never waits on years of history. Times are UTC `date
 
 ## 7. Automation engine
 
-*Home Assistant semantics, built in-house. Lands: MVP in 3.1, full engine in 3.2.* Decisions and exact behaviour:
-[phase 3 plan](plans/phase-3-automation.md).
+*Home Assistant semantics, built in-house. Lands: MVP in 3.1, modes and presence in 3.2.* Decisions and exact
+behaviour: [automation plan](plans/phase-3-automation.md),
+[presence and notifications plan](plans/phase-3-presence-notifications.md).
 
 - **MVP (3.1)**
   - Triggers: time of day, sun (rise or set ± offset), device state (from / to), numeric threshold. State and threshold
     can ask for a duration. Any automation can be run by hand.
   - Conditions: an AND/OR/NOT tree over state, threshold, time window and weekday.
-  - Actions: device command, scene, delay, notify. "Notify" shows a message on the open pages and stores nothing.
+  - Actions: device command, scene, delay, notify. "Notify" stores a notification for each recipient.
   - Run modes: `single` and `restart`. Each run leaves a trace.
-- **Full engine (3.2)** adds: wait-for with timeout, if/choose, the `queued` and `parallel` run modes, local
-  webhook / startup / presence / home-mode / connector-event triggers, and set home mode / enable or run an automation.
+- **Modes and presence (3.2)** add: home-mode and presence triggers and conditions, and the action "set the home mode".
+- **Not built yet:** wait-for with timeout, if/choose, the `queued` and `parallel` run modes, local webhook / startup /
+  connector-event triggers, and enable or run an automation.
 - **How it runs**
   - `AutomationEngine` has one message loop that owns all state. Runs are tasks. `AutomationRuntime` starts it only on
     the process that holds the runtime lease.
@@ -580,6 +582,19 @@ and deleting an integration never waits on years of history. Times are UTC `date
     switched off, with a message and an audit entry.
   - Each action can let the run continue after a failure.
   - A broken reference does not switch the automation off. Its page shows what is missing, and only that step fails.
+- **Home mode and people (3.2)**
+  - `HomeRuntime` holds the mode and the people in memory on the active process, and tells the engine what changed.
+  - A person has their own switches for tracking and sharing. An Admin can only switch them off, except for a person
+    without an account.
+  - "Home" counts at once. "Away" counts when every device has reported it without a break for the waiting time (10
+    minutes by default). A silent device never makes somebody "away".
+  - The devices of a person have no values, availability or history for anybody. `PersonDevices` is the one place that
+    knows them, and every query that returns device values asks it. Older runs that show such a value are hidden too.
+  - A run remembers in its trace the people it looked at. Only accounts that may see all of them get the
+    run and its notifications.
+- **Notifications (3.2)**
+  - One row per recipient. Repeats of an unread message raise its count instead of adding a row.
+  - The hub sends a new one only to its recipient. Everybody else finds it on the notifications page later.
 
 ---
 
@@ -603,7 +618,10 @@ and deleting an integration never waits on years of history. Times are UTC `date
     these commands.
   - Viewer and Kiosk can never send them.
   - Automations and scenes can send them only if an Admin sets `allowSafetyCritical` (audited, and every save asks
-    for the Admin's PIN), and **never when the trigger is unauthenticated**. The app stores exactly what was
+    for the Admin's PIN), and **never when the trigger is unauthenticated**.
+    The home mode, a presence set by hand and one whose devices are silent count as unauthenticated: only a device that
+    reports the presence can lead to such a command. A run that started that way passes the mark on to the runs it causes.
+    The app stores exactly what was
     approved (`ApprovedCommand`: endpoint, command, arguments, device class; for an automation also the commands of its
     scenes) and compares it with every such command when it is sent. A scene's approval never counts for the automation
     that uses it. When the PIN option is turned on for a control later, everything that commands it needs a
@@ -766,9 +784,9 @@ Setup, logins, lockouts, password/PIN/role changes, secret updates (field names 
   AES-256-GCM (random nonce, the integration id as associated data); the manifest carries a check value so a wrong
   passphrase is refused before anything is written. The passphrase travels only in a POST body, never in a URL.
 - **Backups** (1.3): `GET /api/backup/export` (no secrets) and `POST /api/backup/export` (`ExportBackupRequest(passphrase)`)
-  return a zip — `manifest.json` (`schemaVersion` 2, counts, encryption parameters), `home.json`, `floors.json` (rooms),
+  return a zip — `manifest.json` (`schemaVersion` 3, counts, encryption parameters), `home.json`, `floors.json` (rooms),
   `files.json` + `files/<id>.<ext>`, `integrations.json`, `devices.json`, `endpoints.json` (capabilities and attribute
-  keys), `placements.json`, `scenes.json`, `automations.json`, `users.json` (no password hashes, no PINs); history is not included. `POST /api/backup/import`
+  keys), `placements.json`, `scenes.json`, `automations.json`, `people.json`, `users.json` (no password hashes, no PINs); history is not included. `POST /api/backup/import`
   (multipart `file` + optional `passphrase`, at most 200 MB) restores into an empty home only (no floors, integrations or
   devices: 409 `backup.not_empty`), in one transaction under the `ControlHome.HomeContent` app lock (shared with the demo
   home, so the two never both fill the home): ids of integrations, devices, endpoints and files are kept, floors and rooms
@@ -819,7 +837,8 @@ Setup, logins, lockouts, password/PIN/role changes, secret updates (field names 
 - **Live updates** (1.2): SignalR hub `/hubs/home` (signed-in users, cookie), server → client only. Messages (one
   argument each, names in `HomeHubMessages`): `StateChanged(StateDelta[])`, `AvailabilityChanged(AvailabilityChangedDto)`,
   `DevicesChanged()`, `IntegrationStatusChanged(IntegrationStatusChangedDto)`, `CommandStatus(CommandStatusDto)`,
-  `SystemStatusChanged(SystemStatusDto)`. A document transformer adds the payload types to the OpenAPI components, so
+  `SystemStatusChanged(SystemStatusDto)`, `AutomationsChanged()`, `HomeChanged()`. Three go only to the accounts they
+  concern: `PeopleChanged()`, `NotificationReceived(NotificationReceivedDto)` and `NotificationsChanged()`. A document transformer adds the payload types to the OpenAPI components, so
   the generated client has them. The negotiate POST needs `X-ControlHome: 1` like any mutation; the WebSocket
   handshake needs the same-origin `Origin`. After a (re)connect clients resync with `GET /api/state`.
 - **Time:** inject `TimeProvider`; never `DateTime.Now`/`UtcNow` in logic.

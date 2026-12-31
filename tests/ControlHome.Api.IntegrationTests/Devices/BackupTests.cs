@@ -14,11 +14,14 @@ using ControlHome.Application.Devices;
 using ControlHome.Application.HomeBackup;
 using ControlHome.Application.Floors;
 using ControlHome.Application.Integrations;
+using ControlHome.Application.Notifications;
+using ControlHome.Application.People;
 using ControlHome.Application.Placements;
 using ControlHome.Application.Users;
 using ControlHome.Domain.Automations;
 using ControlHome.Domain.Capabilities;
 using ControlHome.Domain.Devices;
+using ControlHome.Domain.Homes;
 using ControlHome.Infrastructure.HomeBackup;
 using ControlHome.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -68,10 +71,10 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         plain.Content.Headers.ContentDisposition!.FileName!.Trim('"').ShouldStartWith("controlhome-backup-");
         var plainEntries = Entries(await plain.Content.ReadAsByteArrayAsync(Ct));
         plainEntries.Keys.ShouldBe(
-            ["manifest.json", "home.json", "floors.json", "files.json", $"files/{image.Id}.webp", "integrations.json", "devices.json", "endpoints.json", "placements.json", "users.json", "scenes.json", "automations.json"],
+            ["manifest.json", "home.json", "floors.json", "files.json", $"files/{image.Id}.webp", "integrations.json", "devices.json", "endpoints.json", "placements.json", "users.json", "scenes.json", "automations.json", "people.json"],
             ignoreOrder: true);
         var manifest = JsonDocument.Parse(plainEntries["manifest.json"]).RootElement;
-        (manifest.GetProperty("schemaVersion").GetInt32(), manifest.GetProperty("includesSecrets").GetBoolean()).ShouldBe((2, false));
+        (manifest.GetProperty("schemaVersion").GetInt32(), manifest.GetProperty("includesSecrets").GetBoolean()).ShouldBe((3, false));
         manifest.GetProperty("counts").GetProperty("devices").GetInt32().ShouldBe(21);
         plainEntries["users.json"].ShouldNotContain("hash", Case.Insensitive);
         plainEntries.Values.ShouldAllBe(text => !text.Contains(token, StringComparison.Ordinal));
@@ -109,6 +112,92 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         var saved = await QueryDbAsync(db => db.Integrations.AsNoTracking().SingleAsync(i => i.Id == canary.Id, Ct));
         Factory.Services.GetRequiredService<IIntegrationSecretProtector>().Read(saved.SecretsProtected).Values["token"].ShouldBe(token);
         (await AuditEntriesAsync("backup.imported")).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task People_come_back_with_their_devices_but_private()
+    {
+        var (admin, _, _) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin, config: """{"preset":"phones"}""");
+        var phone = MainEndpoint((await WaitForDevicesAsync(admin, 2))[0]).Id;
+        await QueryDbAsync(async db =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            foreach (var (name, userId) in new[] { ("Ana", (Guid?)await db.Users.Where(u => u.UserName == "member").Select(u => u.Id).SingleAsync(Ct)), ("Bia", null) })
+            {
+                var id = Guid.NewGuid();
+                db.People.Add(new Person
+                {
+                    Id = id, Name = name, UserId = userId, Tracked = true, Shared = true, State = PresenceState.Away, DeviceState = PresenceState.Away,
+                    AwayAfterMinutes = 7, CreatedAtUtc = now, Trackers = userId is null ? [] : [new PersonTracker { PersonId = id, EndpointId = phone }],
+                });
+            }
+
+            return await db.SaveChangesAsync(Ct);
+        });
+        using var export = await admin.GetAsync("/api/backup/export", Ct);
+        var archive = await export.Content.ReadAsByteArrayAsync(Ct);
+        Entries(archive)["people.json"].ShouldNotContain("away\"", Case.Insensitive);
+
+        await Factory.ResetAppAsync(Ct);
+        using var fresh = await Factory.CompleteSetupAsync(cancellationToken: Ct);
+        using (var imported = await ImportAsync(fresh, archive, null))
+        {
+            await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var people = await QueryDbAsync(db => db.People.AsNoTracking().Include(p => p.Trackers).OrderBy(p => p.Name).ToListAsync(Ct));
+        people.Select(p => (p.Name, p.UserId is not null, p.AwayAfterMinutes, p.Tracked, p.Shared, p.State, p.Trackers.Count))
+            .ShouldBe([("Ana", true, 7, false, false, PresenceState.Unknown, 1), ("Bia", false, 7, false, false, PresenceState.Unknown, 0)]);
+        (await fresh.GetFromJsonAsync<DeviceSummaryDto[]>("/api/devices", Ct))!.Count(d => d.BelongsToPerson).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Automations_follow_a_person_who_has_a_new_card()
+    {
+        var (admin, _, _) = await SignInAllAsync();
+        await CreateIntegrationAsync(admin, config: """{"preset":"phones"}""");
+        var phone = MainEndpoint((await WaitForDevicesAsync(admin, 2))[0]).Id;
+        var old = await AddMeAsync(admin, phone);
+        using (var saved = await admin.PutAsJsonAsync($"/api/people/{old}/sharing", new SetPersonSharingRequest(true, true), Ct))
+        {
+            await saved.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var definition = new AutomationDefinition(
+            [new PresenceTrigger(PresenceEvent.Arrives, old)],
+            new NotCondition(new PresenceCondition(PresenceState.Away, old)),
+            [new NotifyAction("x")]);
+        using (var saved = await admin.PostAsJsonAsync("/api/automations", new SaveAutomationRequest("Welcome", true, definition, false, null), Ct))
+        {
+            await saved.ShouldHaveStatusAsync(HttpStatusCode.Created);
+        }
+
+        using var export = await admin.GetAsync("/api/backup/export", Ct);
+        var archive = await export.Content.ReadAsByteArrayAsync(Ct);
+        await Factory.ResetAppAsync(Ct);
+        using var fresh = await Factory.CompleteSetupAsync(cancellationToken: Ct);
+        var now = await AddMeAsync(fresh);
+        using (var imported = await ImportAsync(fresh, archive, null))
+        {
+            await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
+        var automation = (await fresh.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!.ShouldHaveSingleItem();
+        automation.Definition.Triggers.ShouldHaveSingleItem().ShouldBe(new PresenceTrigger(PresenceEvent.Arrives, now));
+        AutomationReferences.Flatten(automation.Definition.Condition).OfType<PresenceCondition>().ShouldHaveSingleItem().PersonId.ShouldBe(now);
+
+        // The phone is linked again, and its person is told.
+        (await fresh.GetFromJsonAsync<PersonDto[]>("/api/people", Ct))!.ShouldHaveSingleItem().EndpointIds.ShouldBe([phone]);
+        (await fresh.GetFromJsonAsync<NotificationDto[]>("/api/notifications", Ct))!.ShouldContain(n => n.Code == NotificationCodes.PersonDevicesChanged);
+
+        static async Task<Guid> AddMeAsync(HttpClient client, params Guid[] phones)
+        {
+            var me = (await client.GetFromJsonAsync<UserDto[]>("/api/users", Ct))!.Single(u => u.UserName == "admin").Id;
+            using var added = await client.PostAsJsonAsync("/api/people", new CreatePersonRequest("Ana", me, phones, 10), Ct);
+            await added.ShouldHaveStatusAsync(HttpStatusCode.Created);
+            return (await added.Content.ReadFromJsonAsync<PersonDto>(Ct))!.Id;
+        }
     }
 
     [Fact]
@@ -242,10 +331,17 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
             await scene.ShouldHaveStatusAsync(HttpStatusCode.Created);
         }
 
+        var relay = MainEndpoint(DeviceOfClass(devices, DeviceClasses.Outlet)).Id;
+        using (var pin = await admin.PutAsJsonAsync($"/api/endpoints/{relay}/pin", new SetEndpointPinRequest(true), Ct))
+        {
+            await pin.ShouldHaveStatusAsync(HttpStatusCode.OK);
+        }
+
         await SetPinAndStepUpAsync(admin, AuthTestExtensions.AdminPassword);
         foreach (var (name, action) in new[]
         {
             ("Light", new CommandAction(light, CapabilityIds.Switch, "turnOn")),
+            ("Relay", new CommandAction(relay, CapabilityIds.Switch, "turnOn")),
             ("Unlock", new CommandAction(door, CapabilityIds.Lock, "unlock")),
         })
         {
@@ -254,6 +350,7 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
                 new SaveAutomationRequest(name, true, new AutomationDefinition([new TimeTrigger("04:00")], null, [action]), true, null),
                 Ct);
             await saved.ShouldHaveStatusAsync(HttpStatusCode.Created);
+            await StepUpAsync(admin, Pin, HttpStatusCode.NoContent);
         }
 
         using var export = await admin.GetAsync("/api/backup/export", Ct);
@@ -275,18 +372,18 @@ public sealed class BackupTests(DevicesApiFactory factory) : DevicesTestBase(fac
         using var imported = await ImportAsync(fresh, archive, null);
         await imported.ShouldHaveStatusAsync(HttpStatusCode.OK);
         var result = (await imported.Content.ReadFromJsonAsync<BackupImportResultDto>(Ct))!;
-        (result.Scenes, result.Automations, result.AutomationsSwitchedOff).ShouldBe((1, 2, 1));
+        (result.Scenes, result.Automations, result.AutomationsSwitchedOff).ShouldBe((1, 3, 2));
         (await fresh.GetFromJsonAsync<SceneDto[]>("/api/scenes", Ct))!.ShouldHaveSingleItem().Problems.ShouldBeEmpty();
         var automations = (await fresh.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!;
-        automations.Select(a => (a.Name, a.Enabled, a.AllowSafetyCritical)).ShouldBe([("Light", true, false), ("Unlock", false, false)]);
-        automations[1].DisabledReason.ShouldBe("automations.safety_permission_required");
+        automations.Select(a => (a.Name, a.Enabled, a.AllowSafetyCritical)).ShouldBe([("Light", true, false), ("Relay", false, false), ("Unlock", false, false)]);
+        automations.Skip(1).ShouldAllBe(a => a.DisabledReason == "automations.safety_permission_required");
 
         // A backup from before automations still imports.
         await Factory.ResetAppAsync(Ct);
         using var older = await Factory.CompleteSetupAsync(cancellationToken: Ct);
         using var version1 = await ImportAsync(
             older,
-            WithoutEntries(WithJson(archive, "manifest.json", m => m["schemaVersion"] = 1), "scenes.json", "automations.json"),
+            WithoutEntries(WithJson(archive, "manifest.json", m => m["schemaVersion"] = 1), "scenes.json", "automations.json", "people.json"),
             null);
         await version1.ShouldHaveStatusAsync(HttpStatusCode.OK);
         (await older.GetFromJsonAsync<AutomationDto[]>("/api/automations", Ct))!.ShouldBeEmpty();
