@@ -20,8 +20,23 @@ description: >-
   The setup code the wizard asks for is this app's password, shown by Umbrel. Household accounts have the roles Admin,
   Member and Viewer. Available in English and Portuguese (Brazil).
 releaseNotes: >-
-  The option "Ask for the safety PIN" now follows a control when its device is replaced or changes. A control that is new
-  on such a device can ask for the PIN too. An Admin can turn that off on the device's page.
+  Scenes and automations: start actions by time, sun, a device's state or a threshold. An Admin builds them in a form or
+  from a template, and each run shows what happened.
+
+
+  Home modes and presence: set home, away, night or vacation, by hand or by an automation. Each person decides whether
+  they are tracked and who sees it.
+
+
+  Notification center: messages wait for you when you were not online.
+
+
+  Safety: the option "Ask for the safety PIN" now follows a control when its device is replaced or changes. A control that
+  is new on such a device can ask for the PIN too, and an Admin can turn that off on the device's page. Automations and
+  scenes open a door or gate only after an Admin approves it.
+
+
+  The database is updated on the first start. Make a backup before you update.
 developer: Ricardo Zambon
 website: https://github.com/RicardoZambon/ControlHome
 dependencies: []
