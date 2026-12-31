@@ -79,6 +79,9 @@ public static class ErrorCodes
 
     /// <summary>Field error of a device replace: a device cannot replace itself.</summary>
     public const string DevicesReplaceSame = "devices.replace_same";
+
+    /// <summary>A device replace would silently drop "Ask for the safety PIN": the new device has no control that takes it over.</summary>
+    public const string DevicesReplaceLosesPin = "devices.replace_loses_pin";
     public const string EndpointsNotFound = "endpoints.not_found";
 
     /// <summary>Not a camera, or the camera has no picture right now.</summary>
